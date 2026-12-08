@@ -144,7 +144,10 @@ python -m pip install -r requirements.txt
 ### 1. 啟動
 
 ```bash
-python -m solara run app.py --host=0.0.0.0 --port=8765
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+solara run app.py --host=0.0.0.0 --port=8765
 ```
 
 - 看到 `Solara server is starting at http://0.0.0.0:8765` 就是啟動了。App 執行期間終端機會一直被占用，這是正常的。
@@ -196,22 +199,11 @@ python -m solara run app.py --host=0.0.0.0 --port=8765
 回到終端機按 `Ctrl + C`，Solara server 就會停止，網頁會顯示斷線。要再開，重新執行第 1 步的指令即可。
 
 
-### 6. 網頁一直轉圈：備援啟動指令
+### 6. 網頁一直轉圈：確認虛擬環境
 
-如果等了 2 分鐘以上網頁仍一直轉圈，或地圖與按鈕沒有反應（重新整理也一樣），先按 `Ctrl + C` 停止，再改用下面的指令啟動：
+如果等了 2 分鐘以上網頁仍一直轉圈，或瀏覽器主控台（`F12` → `Console`）顯示 `jupyter-vue.js` 或 `jupyter-vuetify.js` 回傳 404，先在原本的終端機按 `Ctrl + C`。接著從專案根目錄重新執行本節第 1 步的四行指令。啟用 `.venv` 之後，可以用 `command -v solara` 確認路徑以 `.venv/bin/solara` 結尾。
 
-```bash
-export SOLARA_APP=app.py
-export SOLARA_PRODUCTION=true
-python -m uvicorn solara.server.starlette:app --host 0.0.0.0 --port 8765 --proxy-headers --forwarded-allow-ips="*"
-```
-
-這組指令有兩個作用：
-
-- 讓 Solara 信任 Codespaces 轉發連線時附上的資訊（`--proxy-headers`）。
-- 關閉開發模式的自動重新載入（`SOLARA_PRODUCTION=true`）。
-
-開啟網頁的方式和第 2 步相同。
+啟動後，從 `PORTS` 面板的 `8765` 點 `Open in Browser`。如果分頁已開啟，請重新整理。
 
 
 ### 7. 讓別人連到你的 App（期末現場展示用）
@@ -563,7 +555,7 @@ solara run app.py --host=0.0.0.0 --port=8765
 
 ### 6. 網頁一直轉圈
 
-第一次開啟要載入模型，約 30 秒到 1 分鐘。超過 2 分鐘仍在轉，或地圖與按鈕都沒反應，改用第五節第 6 步的備援啟動指令。
+第一次開啟要載入模型，約 30 秒到 1 分鐘。超過 2 分鐘仍在轉，或地圖與按鈕都沒反應，請依第五節第 6 步確認虛擬環境。
 
 
 ### 7. 網頁突然打不開
