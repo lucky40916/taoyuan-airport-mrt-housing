@@ -1,0 +1,182 @@
+"""所有 plotly 圖表。每個函式回傳一張圖，不碰介面狀態。"""
+
+import plotly.graph_objects as go
+
+from .config import ANALYZED, CONTROL, GRID, INK, MUTED, PURPLE, REAL, SYNTHETIC, TREAT
+from .did import EVENT_QUARTERS, PRE_QUARTERS, QUARTERS, REFERENCE, TRANSITION
+
+FONT = "Noto Sans TC, Microsoft JhengHei, PingFang TC, sans-serif"
+LIGHT_GRAY = "#b9b8c4"
+
+
+def base_figure(y_title, height=360, quarters=True):
+    """共用的版面：白底、淡格線、圖例在上方。"""
+    fig = go.Figure()
+    fig.update_layout(
+        height=height, margin=dict(l=62, r=18, t=34, b=48), plot_bgcolor="white", paper_bgcolor="white",
+        font=dict(family=FONT, size=13, color=INK), hoverlabel=dict(font_family=FONT), hovermode="x unified",
+        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, xanchor="left"), dragmode=False)
+    fig.update_yaxes(title=y_title, gridcolor=GRID, zeroline=False)
+    fig.update_xaxes(showgrid=False, linecolor=LIGHT_GRAY, ticks="outside", tickcolor=LIGHT_GRAY)
+    if quarters:
+        fig.update_xaxes(type="category", categoryorder="array", categoryarray=QUARTERS,
+                         range=[-0.6, len(QUARTERS) - 0.4], tickvals=QUARTERS[::2], tickangle=-45)
+        middle = QUARTERS.index(TRANSITION)
+        fig.add_shape(type="rect", x0=middle - 0.5, x1=middle + 0.5, y0=0, y1=1, yref="paper",
+                      fillcolor="#dddce4", opacity=0.6, line_width=0, layer="below")
+        fig.add_annotation(x=middle, y=1, yref="paper", yanchor="top", text="通車", showarrow=False,
+                           font=dict(size=11, color=MUTED))
+    return fig
+
+
+def with_gap(quarters, values):
+    """補上 2017Q1 的空位，讓線在過渡季斷開。"""
+    lookup = dict(zip(quarters, values))
+    return [None if q not in lookup else float(lookup[q]) for q in QUARTERS]
+
+
+# ---------- 資料探索 ----------
+
+# 每季筆數的分級：(下限, 名稱, 顏色)。不足 5 筆用橘色，其他越深越多
+COUNT_LEVELS = [(0, "0 筆", "#f7f7fa"), (1, "1–4 筆（不足）", "#fbd3b4"), (5, "5–9 筆", "#dcd9f7"),
+                (10, "10–29 筆", "#b3adea"), (30, "30–99 筆", "#7a72cf"), (100, "100 筆以上", "#3C3489")]
+AGE_COLORS = {"未滿3年": "#dcd9f7", "3–9年": "#a49de3", "10–19年": "#6a61c4", "20年以上": "#3C3489", "不明": "#c9c8d1"}
+
+
+def count_heatmap(counts):
+    """12 站每一季的交易筆數。"""
+    fig = base_figure("", height=430)
+    table = counts.set_index("車站")[QUARTERS]
+    level = sum((table >= low).astype(int) for low, _, _ in COUNT_LEVELS) - 1
+    last = len(COUNT_LEVELS)
+    scale = []
+    for i, (_, _, color) in enumerate(COUNT_LEVELS):
+        scale += [[i / last, color], [(i + 1) / last, color]]
+    fig.add_heatmap(x=QUARTERS, y=table.index.tolist(), z=level.to_numpy().tolist(),
+                    zmin=-0.5, zmax=last - 0.5, colorscale=scale, showscale=False, xgap=2, ygap=2,
+                    text=table.to_numpy().tolist(), texttemplate="%{text}", textfont_size=11,
+                    hovertemplate="%{y}｜%{x}<br>%{text} 筆<extra></extra>")
+    fig.update_layout(hovermode="closest", margin=dict(l=52, r=10, t=24, b=60))
+    fig.update_xaxes(tickvals=QUARTERS, range=[-0.5, len(QUARTERS) - 0.5])
+    fig.update_yaxes(autorange="reversed", showgrid=False, type="category",
+                     tickvals=table.index.tolist(),
+                     ticktext=[f"<b>{name}</b>" if name in ANALYZED else name for name in table.index])
+    fig.layout.annotations[0].update(text="過渡期", yanchor="bottom")
+    return fig
+
+
+def age_chart(shares, station):
+    """一站和對照格，通車前後的屋齡組成。"""
+    fig = base_figure("", height=300, quarters=False)
+    data = shares.set_index(["比較組", "時期"])
+    rows = [(station, "通車前"), (station, "通車後"), ("捐贈池", "通車前"), ("捐贈池", "通車後")]
+    labels = [f"{'對照格' if group == '捐贈池' else group} {period}" for group, period in rows]
+    for name, color in AGE_COLORS.items():
+        values = [float(data.at[row, name]) for row in rows]
+        fig.add_bar(x=values, y=labels, orientation="h", name=name, width=0.62,
+                    marker=dict(color=color, line=dict(color="white", width=2)),
+                    text=[f"{v:.0f}%" if v >= 8 else "" for v in values], textposition="inside", insidetextanchor="middle",
+                    textangle=0, textfont=dict(color="white" if name in ["10–19年", "20年以上"] else INK),
+                    hovertemplate="%{y}｜" + name + " %{x:.1f}%<extra></extra>")
+    fig.update_layout(barmode="stack", hovermode="closest", margin=dict(l=96, r=14, t=44, b=44),
+                      legend=dict(traceorder="normal"))
+    fig.update_xaxes(title="占交易筆數（%）", range=[0, 100.5])
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    return fig
+
+
+# ---------- 合成控制 ----------
+
+def price_chart(series):
+    """真實單價和合成單價。"""
+    fig = base_figure("調整後單價（萬元／坪）", height=430)
+    lines = [("真實單價", "真實單價_萬元坪", REAL, "solid"), ("合成單價（平移）", "合成單價_萬元坪", SYNTHETIC, "dash")]
+    for name, column, color, dash in lines:
+        fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series[column]), name=name, mode="lines+markers",
+                        line=dict(color=color, width=2, dash=dash), marker=dict(size=7), connectgaps=False,
+                        hovertemplate="%{y:.1f} 萬元／坪")
+    return fig
+
+
+def placebo_chart(series, placebo, station):
+    """這一站的差距，和沒有捷運的對照格比。"""
+    fig = base_figure("真實比合成高多少（%）")
+    quarter_columns = [q for q in QUARTERS if q in placebo.columns]
+    # 所有對照格併成一條線，中間用空值斷開，畫起來比較快
+    x_all, y_all = [], []
+    for row in placebo[quarter_columns].itertuples(index=False):
+        x_all += QUARTERS + [QUARTERS[-1]]
+        y_all += with_gap(quarter_columns, row) + [None]
+    fig.add_scatter(x=x_all, y=y_all, mode="lines", line=dict(color="rgba(150,148,168,0.28)", width=1),
+                    name=f"{len(placebo)} 個對照格", hoverinfo="skip", connectgaps=False)
+    for name, column in [("對照格第 95 百分位", "安慰劑差距P95_%"), ("對照格第 5 百分位", "安慰劑差距P5_%")]:
+        fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series[column]), mode="lines", name=name,
+                        line=dict(color=MUTED, width=1.2, dash="dot"), hovertemplate="%{y:.1f}%",
+                        showlegend=False, connectgaps=False)
+    fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series["差距_%"]), mode="lines+markers", name=station,
+                    line=dict(color=REAL, width=2.6), marker=dict(size=7), hovertemplate="%{y:.1f}%", connectgaps=False)
+    fig.add_hline(y=0, line=dict(color=INK, width=1))
+    # 少數對照格的差距很大，y 軸以 5～95 百分位和這一站為準
+    limit = max(series[["差距_%", "安慰劑差距P5_%", "安慰劑差距P95_%"]].abs().max()) * 1.6
+    fig.update_yaxes(range=[-limit, limit])
+    return fig
+
+
+# ---------- DiD ----------
+
+def did_price_chart(prices):
+    """處理組、對照組的季度單價中位數。"""
+    fig = base_figure("單價中位數（萬元／坪）", height=330)
+    for group, color, dash in [("處理組", TREAT, "solid"), ("對照組", CONTROL, "dash")]:
+        fig.add_scatter(x=QUARTERS, y=prices[group + "單價"].tolist(), name=group, mode="lines+markers",
+                        line=dict(color=color, width=2, dash=dash), marker=dict(size=7),
+                        customdata=prices[group + "筆數"].tolist(),
+                        hovertemplate="%{y:.1f} 萬元／坪（%{customdata:,} 筆）")
+    return fig
+
+
+def did_gap_chart(prices):
+    """兩組平均對數單價的差。通車前如果平行，這條線應該接近水平。"""
+    fig = base_figure("平均對數單價差", height=330)
+    fig.add_scatter(x=QUARTERS, y=prices["對數單價差"].tolist(), mode="lines+markers", name="處理組－對照組",
+                    line=dict(color=PURPLE, width=2), marker=dict(size=7), hovertemplate="%{y:.3f}")
+    fig.add_hline(y=0, line=dict(color=LIGHT_GRAY, width=1))
+    fig.update_yaxes(rangemode="tozero")
+    return fig
+
+
+def event_chart(event):
+    """事件研究係數和 95% 信賴區間。通車前用深色，通車後用灰色。"""
+    fig = base_figure("相對 2016Q4 的對數單價差", height=400)
+    data = event["table"].set_index("季度")
+    after = [q for q in EVENT_QUARTERS if q > TRANSITION]
+    for quarters, name, color in [(PRE_QUARTERS, "通車前（檢定用這 9 季）", PURPLE), (after, "通車後（不當成捷運效果）", "#8d8b9b")]:
+        part = data.loc[quarters]
+        fig.add_scatter(
+            x=quarters, y=part["係數"].tolist(), mode="markers", name=name, marker=dict(size=9, color=color),
+            error_y=dict(type="data", array=(part["上限"] - part["係數"]).tolist(), color=color, thickness=1.6, width=4),
+            customdata=part[["下限", "上限"]].to_numpy().tolist(),
+            hovertemplate="%{y:.3f}（95% 信賴區間 %{customdata[0]:.3f} 到 %{customdata[1]:.3f}）")
+    fig.add_scatter(x=[REFERENCE], y=[0], mode="markers", name="參考季 2016Q4",
+                    marker=dict(size=11, symbol="diamond-open", color=INK, line_width=2), hovertemplate="參考季，固定為 0")
+    fig.add_hline(y=0, line=dict(color=INK, width=1, dash="dash"))
+    return fig
+
+
+def all_limits_chart(grid, treat, start, end):
+    """所有拉桿組合的 p 值，標出目前這一組。"""
+    fig = base_figure("通車前聯合檢定 p 值", height=330, quarters=False)
+    fig.update_layout(hovermode="closest")
+    label = [f"處理組 ≤ {t:,}<br>對照組 {s:,}–{e:,} 公尺<br>p = {p:.4f}" for t, s, e, p in
+             zip(grid["處理組上限_m"], grid["對照組起點_m"], grid["對照組上限_m"], grid["p值"])]
+    fig.add_scatter(x=grid["處理組上限_m"].tolist(), y=grid["p值"].tolist(), mode="markers", name="其他距離組合",
+                    marker=dict(size=8, color="rgba(110,108,130,0.32)"), text=label, hovertemplate="%{text}<extra></extra>")
+    now = grid[(grid["處理組上限_m"] == treat) & (grid["對照組起點_m"] == start) & (grid["對照組上限_m"] == end)]
+    if len(now):
+        fig.add_scatter(x=now["處理組上限_m"].tolist(), y=now["p值"].tolist(), mode="markers", name="目前這組",
+                        marker=dict(size=15, color=REAL, line=dict(color="white", width=2)),
+                        hovertemplate="目前這組：p = %{y:.4f}<extra></extra>")
+    fig.add_hline(y=0.05, line=dict(color=INK, width=1.2, dash="dash"))
+    fig.update_xaxes(title="處理組上限（公尺）", tickvals=list(range(500, 1501, 100)), range=[440, 1560])
+    fig.update_yaxes(range=[-0.03, 1.02])
+    return fig

@@ -1,0 +1,67 @@
+"""讀取 data/ 裡的檔案。每個檔案只讀一次，之後直接重複使用。"""
+
+import json
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from . import did
+from .config import DATA_DIR, METHOD
+
+
+@lru_cache(maxsize=None)
+def table(name):
+    """讀一個 CSV。"""
+    return pd.read_csv(DATA_DIR / name, encoding="utf-8-sig")
+
+
+@lru_cache(maxsize=None)
+def layer(name):
+    """讀一個 GeoJSON 圖層。"""
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=None)
+def info():
+    """讀設定說明檔。"""
+    return json.loads((DATA_DIR / "10_說明.json").read_text(encoding="utf-8"))
+
+
+def walk_file(name, walk):
+    """合成控制的檔名：步行 1,000 公尺是 10_ 開頭，1,200 公尺是 14_ 開頭。"""
+    return {1000: "10_", 1200: "14_"}[walk] + name
+
+
+def pick(name, walk, station, pool, method=METHOD):
+    """從合成控制的表裡，挑出一種步行距離、一站、一種捐贈池的列。"""
+    data = table(walk_file(name, walk))
+    keep = (data["車站"] == station) & (data["捐贈池"] == pool) & (data["做法"] == method)
+    return data[keep]
+
+
+def result(walk, station, pool, method=METHOD):
+    """一種步行距離、一站、一種捐贈池的結果（誤差、差距、名次、p 值、提醒）。"""
+    return pick("結果總表.csv", walk, station, pool, method).iloc[0]
+
+
+def site_counts(walk=1000):
+    """12 站的筆數表，以車站為索引。不含 2017Q1。"""
+    return table({1000: "13_車站筆數.csv", 1200: "14_車站筆數.csv"}[walk]).set_index("車站")
+
+
+# ---------- DiD ----------
+
+@lru_cache(maxsize=None)
+def distance_grid():
+    """每 20 公尺一格的步行距離；bounds 是地圖上的範圍。"""
+    with np.load(DATA_DIR / "11_步行距離格網.npz") as file:
+        return {key: file[key] for key in file.files}
+
+
+@lru_cache(maxsize=64)
+def did_result(network, treat, start, end):
+    """算一組距離的季度房價和事件研究。算過的會記住，拉回來不用重算。"""
+    trades = table("11_DiD精簡交易.csv.gz")
+    sample = did.select_trades(trades, did.NETWORKS[network], treat, start, end)
+    return {"prices": did.quarterly_prices(sample), "event": did.event_study(sample)}
