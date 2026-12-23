@@ -11,7 +11,7 @@ import solara
 
 from . import data
 from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, INK, MAP_CENTER, MUTED, PURPLE,
-                     PURPLE_MID, SYNTHETIC, TREAT)
+                     PURPLE_MID, STATION_NAMES, SYNTHETIC, TREAT)
 
 
 def basemap():
@@ -33,7 +33,7 @@ def filtered(name, keep):
 def station_layers(selected=None, counts=None, usable=ANALYZED):
     """12 個研究車站的圓點和站名。usable 是可分析的站，用紫色，其他用灰色。
 
-    counts 是各站筆數；有給的話，圓的面積依筆數放大，100 筆以上的站直接標出數字。
+    counts 是各站筆數；有給的話，站號旁加中文站名，圓的面積依筆數放大。
     回傳 [(車站, 圖層), ...]，點擊時才知道是哪一站。
     """
     layers = []
@@ -44,18 +44,20 @@ def station_layers(selected=None, counts=None, usable=ANALYZED):
         lon, lat = feature["geometry"]["coordinates"]
         color = PURPLE if name in usable else "#8a8996"
         radius = 8 if name == selected else 5
-        label = name
+        label, width, left = name, 36, False
         if counts is not None:
             radius = round(4 + 0.3 * counts[name] ** 0.5)
-            label = f"{name}　{counts[name]:,} 筆" if counts[name] >= 100 else name
+            label = f"{name} {STATION_NAMES[name]}"
+            width = 34 + 12 * len(STATION_NAMES[name])
+            left = name == "A13"                              # 離 A12 太近，站名放左邊才不會重疊
         layers.append((name, ipyleaflet.CircleMarker.element(
             location=(lat, lon), radius=radius, color="white", weight=2, fill_color=color, fill_opacity=0.85 if counts else 1)))
-        text = (f"<div style='font:600 12px sans-serif;color:{color};white-space:nowrap;"
+        text = (f"<div style='font:600 12px sans-serif;color:{PURPLE if name in usable else MUTED};white-space:nowrap;text-align:{'right' if left else 'left'};"
                 f"text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff'>{label}</div>")
         layers.append((name, ipyleaflet.Marker.element(
             location=(lat, lon), draggable=False,
-            icon=ipyleaflet.DivIcon.element(html=text, icon_size=[36 if label == name else 92, 16],
-                                            icon_anchor=[-3 - radius, 8]))))
+            icon=ipyleaflet.DivIcon.element(html=text, icon_size=[width, 16],
+                                            icon_anchor=[width + 3 + radius if left else -3 - radius, 8]))))
     return layers
 
 
@@ -96,7 +98,7 @@ def OverviewMap(counts, on_station):
     area = ipyleaflet.GeoJSON.element(
         data=walk, style={"weight": 1},
         style_callback=lambda f: {"color": PURPLE_MID if f["properties"]["交易足夠"] else "#8a8996", "fillOpacity": 0.3})
-    show_map([basemap(), city_border(), area, *only_layers(sites)], "430px")
+    show_map([basemap(), city_border(), area, *only_layers(sites)], "460px", center=(25.022, 121.232), zoom=12)
     use_station_click(sites, on_station)
 
 
@@ -126,7 +128,7 @@ def DonorMap(walk_limit, station, pool, selected, on_station):
 
     walk = ipyleaflet.GeoJSON.element(data=filtered(data.walk_file("步行範圍.geojson", walk_limit), lambda p: p["車站"] == station),
                                       style={"color": PURPLE, "weight": 1.5, "fillColor": PURPLE_MID, "fillOpacity": 0.35})
-    show_map([basemap(), city_border(), grid, walk.key(f"walk-{walk_limit}-{station}"), *only_layers(sites)], "430px",
+    show_map([basemap(), city_border(), grid, walk.key(f"walk-{walk_limit}-{station}"), *only_layers(sites)], "530px",
              center=(24.98, 121.2), zoom=11)
     solara.use_effect(listen, [walk_limit, station, pool, selected.value])
     use_station_click(sites, on_station)
@@ -161,4 +163,4 @@ def WalkMap(year, treat, start, end):
     url = solara.use_memo(make_url, [year, treat, start, end])
     bounds = data.distance_grid()["bounds"].tolist()
     overlay = ipyleaflet.ImageOverlay.element(url=url, bounds=bounds, opacity=0.8).key(f"{year}-{treat}-{start}-{end}")
-    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "660px", center=(25.022, 121.225), zoom=12)
+    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "540px", center=(25.022, 121.225), zoom=12)

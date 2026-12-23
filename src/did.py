@@ -16,7 +16,7 @@ EVENT_QUARTERS = [q for q in QUARTERS if q != TRANSITION]
 PRE_QUARTERS = [q for q in EVENT_QUARTERS if q < REFERENCE]
 TO_WAN_PER_PING = 3.305785 / 10000      # 元/平方公尺 換成 萬元/坪
 
-NETWORKS = {"當年路網": "年度", "固定 2019 年底路網": "固定"}
+NETWORK, NETWORK_COLUMN = "當年路網", "年度"      # 用交易當年年底的步行路網
 
 # 拉桿範圍（公尺）
 TREAT_OPTIONS = list(range(500, 1501, 100))

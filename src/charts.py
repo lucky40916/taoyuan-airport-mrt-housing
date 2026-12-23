@@ -2,7 +2,7 @@
 
 import plotly.graph_objects as go
 
-from .config import ANALYZED, CONTROL, GRID, INK, MUTED, PURPLE, REAL, SYNTHETIC, TREAT
+from .config import CONTROL, FULL_NAMES, GRID, INK, MUTED, PURPLE, REAL, SYNTHETIC, TREAT
 from .did import EVENT_QUARTERS, PRE_QUARTERS, QUARTERS, REFERENCE, TRANSITION
 
 FONT = "Noto Sans TC, Microsoft JhengHei, PingFang TC, sans-serif"
@@ -37,46 +37,55 @@ def with_gap(quarters, values):
 
 # ---------- 資料探索 ----------
 
-# 每季筆數的分級：(下限, 名稱, 顏色)。不足 5 筆用橘色，其他越深越多
-COUNT_LEVELS = [(0, "0 筆", "#f7f7fa"), (1, "1–4 筆（不足）", "#fbd3b4"), (5, "5–9 筆", "#dcd9f7"),
+# 每季筆數的分級：(下限, 名稱, 顏色)。不足 5 筆用淡粉色，其他越深越多
+COUNT_LEVELS = [(0, "0 筆", "#f7f7fa"), (1, "1–4 筆（不足）", "#f9dfe5"), (5, "5–9 筆", "#dcd9f7"),
                 (10, "10–29 筆", "#b3adea"), (30, "30–99 筆", "#7a72cf"), (100, "100 筆以上", "#3C3489")]
+TRANSITION_COLOR = "#dfdee6"      # 熱度圖的過渡期，不套分級顏色
 AGE_COLORS = {"未滿3年": "#dcd9f7", "3–9年": "#a49de3", "10–19年": "#6a61c4", "20年以上": "#3C3489", "不明": "#c9c8d1"}
+# 建物型態沒有大小順序，所以用不同顏色，不用深淺。配色同 05_專題資料取得_1.ipynb
+TYPE_COLORS = {"住宅大樓": "#8EBCE6", "華廈": "#9FD0B5", "公寓": "#B9A5D2", "透天厝": "#F1C66F", "套房": "#E59BB1"}
+MIX_COLORS = {"屋齡": AGE_COLORS, "建物型態": TYPE_COLORS}
+WHITE_TEXT = ["10–19年", "20年以上"]      # 底色較深，數字用白色
 
 
-def count_heatmap(counts):
-    """12 站每一季的交易筆數。"""
+def count_heatmap(counts, enough):
+    """12 站每一季的交易筆數。counts 每列一站，enough 是每季都夠的站，用粗體。"""
     fig = base_figure("", height=430)
-    table = counts.set_index("車站")[QUARTERS]
+    table = counts[QUARTERS]
     level = sum((table >= low).astype(int) for low, _, _ in COUNT_LEVELS) - 1
-    last = len(COUNT_LEVELS)
+    level[TRANSITION] = len(COUNT_LEVELS)                   # 過渡期自成一級，畫成灰色
+    colors = [color for _, _, color in COUNT_LEVELS] + [TRANSITION_COLOR]
     scale = []
-    for i, (_, _, color) in enumerate(COUNT_LEVELS):
-        scale += [[i / last, color], [(i + 1) / last, color]]
-    fig.add_heatmap(x=QUARTERS, y=table.index.tolist(), z=level.to_numpy().tolist(),
-                    zmin=-0.5, zmax=last - 0.5, colorscale=scale, showscale=False, xgap=2, ygap=2,
+    for i, color in enumerate(colors):
+        scale += [[i / len(colors), color], [(i + 1) / len(colors), color]]
+    notes = [[[FULL_NAMES[name], "（過渡期，不分析）" if q == TRANSITION else ""] for q in QUARTERS] for name in table.index]
+    fig.add_heatmap(x=QUARTERS, y=table.index.tolist(), z=level.to_numpy().tolist(), customdata=notes,
+                    zmin=-0.5, zmax=len(colors) - 0.5, colorscale=scale, showscale=False, xgap=2, ygap=2,
                     text=table.to_numpy().tolist(), texttemplate="%{text}", textfont_size=11,
-                    hovertemplate="%{y}｜%{x}<br>%{text} 筆<extra></extra>")
-    fig.update_layout(hovermode="closest", margin=dict(l=52, r=10, t=24, b=60))
+                    hovertemplate="%{customdata[0]}｜%{x}%{customdata[1]}<br>%{text} 筆<extra></extra>")
+    fig.update_layout(hovermode="closest", margin=dict(l=112, r=10, t=26, b=60))
+    fig.layout.shapes = ()
     fig.update_xaxes(tickvals=QUARTERS, range=[-0.5, len(QUARTERS) - 0.5])
-    fig.update_yaxes(autorange="reversed", showgrid=False, type="category",
+    # automargin=False：邊距固定，左邊才不會多出一塊空白
+    fig.update_yaxes(autorange="reversed", showgrid=False, type="category", automargin=False,
                      tickvals=table.index.tolist(),
-                     ticktext=[f"<b>{name}</b>" if name in ANALYZED else name for name in table.index])
-    fig.layout.annotations[0].update(text="過渡期", yanchor="bottom")
+                     ticktext=[f"<b>{FULL_NAMES[name]}</b>" if name in enough else FULL_NAMES[name] for name in table.index])
+    fig.layout.annotations[0].update(text="通車過渡期", yanchor="bottom", yshift=2, font=dict(size=12, color=INK))
     return fig
 
 
-def age_chart(shares, station):
-    """一站和對照格，通車前後的屋齡組成。"""
+def mix_chart(shares, station, kind):
+    """一站和對照格，通車前後的組成。kind 是「屋齡」或「建物型態」。"""
     fig = base_figure("", height=300, quarters=False)
     data = shares.set_index(["比較組", "時期"])
     rows = [(station, "通車前"), (station, "通車後"), ("捐贈池", "通車前"), ("捐贈池", "通車後")]
     labels = [f"{'對照格' if group == '捐贈池' else group} {period}" for group, period in rows]
-    for name, color in AGE_COLORS.items():
+    for name, color in MIX_COLORS[kind].items():
         values = [float(data.at[row, name]) for row in rows]
         fig.add_bar(x=values, y=labels, orientation="h", name=name, width=0.62,
                     marker=dict(color=color, line=dict(color="white", width=2)),
                     text=[f"{v:.0f}%" if v >= 8 else "" for v in values], textposition="inside", insidetextanchor="middle",
-                    textangle=0, textfont=dict(color="white" if name in ["10–19年", "20年以上"] else INK),
+                    textangle=0, textfont=dict(color="white" if name in WHITE_TEXT else INK),
                     hovertemplate="%{y}｜" + name + " %{x:.1f}%<extra></extra>")
     fig.update_layout(barmode="stack", hovermode="closest", margin=dict(l=96, r=14, t=44, b=44),
                       legend=dict(traceorder="normal"))

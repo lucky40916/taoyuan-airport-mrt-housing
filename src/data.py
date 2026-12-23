@@ -60,8 +60,22 @@ def distance_grid():
 
 
 @lru_cache(maxsize=64)
-def did_result(network, treat, start, end):
+def did_result(treat, start, end):
     """算一組距離的季度房價和事件研究。算過的會記住，拉回來不用重算。"""
     trades = table("11_DiD精簡交易.csv.gz")
-    sample = did.select_trades(trades, did.NETWORKS[network], treat, start, end)
+    sample = did.select_trades(trades, did.NETWORK_COLUMN, treat, start, end)
     return {"prices": did.quarterly_prices(sample), "event": did.event_study(sample)}
+
+
+# ---------- 資料探索頁的熱度圖 ----------
+
+def walk_counts(limit):
+    """車站周邊：步行 limit 公尺內，12 站每季的筆數（2016 年底路網）。"""
+    counts = table("15_各距離每季筆數.csv")
+    return counts[counts["公尺"] == limit].set_index("車站")[did.QUARTERS]
+
+
+def enough_stations(counts):
+    """過渡期以外，每一季都有足夠筆數的站。"""
+    lowest = counts[did.EVENT_QUARTERS].min(axis=1)
+    return lowest.index[lowest >= info()["每季最少筆數"]].tolist()

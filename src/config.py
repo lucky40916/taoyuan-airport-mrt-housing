@@ -4,6 +4,8 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
+SITE_NAME = ("機捷房價", "實驗室")             # 網站名稱；第二段用紫色
+SITE_TOPIC = "桃園機場捷運 A10–A21 站｜學生作業，非官方網站"
 TITLE = "機場捷運通車，有影響周邊房價嗎？"
 SUBTITLE = "桃園機場捷運 A10–A21 站｜115-1 計量方法選論 第四組"
 
@@ -12,6 +14,10 @@ CONCLUSION = "在可分析的 3 站，沒有找到通車明顯影響周邊住宅
 CONCLUSION_NOTE = "這不等於證明「沒有影響」：通車前的合成單價大多貼得不夠準，看不出來的影響仍可能存在。"
 
 STATIONS = ["A10", "A11", "A12", "A13", "A14a", "A15", "A16", "A17", "A18", "A19", "A20", "A21"]
+# 中文站名，依桃園捷運系統路線圖
+STATION_NAMES = {"A10": "山鼻", "A11": "坑口", "A12": "機場第一航廈", "A13": "機場第二航廈", "A14a": "機場旅館", "A15": "大園",
+                 "A16": "橫山", "A17": "領航", "A18": "高鐵桃園站", "A19": "桃園體育園區", "A20": "興南", "A21": "環北"}
+FULL_NAMES = {code: f"{code} {name}" for code, name in STATION_NAMES.items()}      # 例如「A17 領航」
 ANALYZED = ["A17", "A19", "A21"]             # 步行 1,000 公尺（主要結果）
 WALK_LIMITS = [1000, 1200]                   # 車站分析頁可以切換的步行距離
 ANALYZED_BY_WALK = {1000: ANALYZED, 1200: ["A17", "A18", "A19", "A21"]}
