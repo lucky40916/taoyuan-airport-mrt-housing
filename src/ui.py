@@ -8,6 +8,7 @@ import solara
 import solara.lab
 
 from . import charts, data, did, maps
+from .editorial import cover_photo
 from .config import (ANALYZED, ANALYZED_BY_WALK, CONCLUSION, CONCLUSION_NOTE, CONTROL, EDA_STATIONS, FULL_NAMES, GAP_ZONE, INK, MUTED, POOLS, PURPLE, PURPLE_LIGHT,
                      PURPLE_MID, SITE_NAME, SITE_TOPIC, STATION_NAMES, STATIONS, SUBTITLE, TITLE, TREAT, WALK_LIMITS)
 
@@ -124,15 +125,31 @@ def show_html(text, classes=()):
     solara.HTML(tag="div", unsafe_innerHTML=text, classes=list(classes))
 
 
+def page_intro(index, label, title, description):
+    """每一頁最上面的大標題。description 是本專案寫好的 HTML 說明。"""
+    show_html(f"<div class='page-index'><span>{index}</span> / {label}</div>"
+              f"<h1>{html.escape(title)}</h1><p class='body'>{description}</p>", ["page-intro"])
+
+
 def heading(title, hint=""):
     show_html(f"<h2>{html.escape(title)}</h2>" + (f"<p class='hint'>{hint}</p>" if hint else ""))
 
 
 def cards(items):
-    """一排數字卡。items 是 (名稱, 數字, 補充說明) 的清單。"""
-    body = "".join(f"<div class='card'><div class='label'>{a}</div><div class='value'>{b}</div>"
-                   f"<div class='hint'>{c}</div></div>" for a, b, c in items)
-    show_html(body, ["cards"])
+    """首頁研究數字卡：現有數值與說明，不額外計算。"""
+    paths = [
+        '<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>',
+        '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 21l3-4m5 4-3-4"/><circle cx="8.5" cy="14" r=".7"/><circle cx="15.5" cy="14" r=".7"/>',
+        '<path d="m12 3 10 5-10 5L2 8zM2 13l10 5 10-5M2 18l10 5 10-5"/>',
+        '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h1M7 18h1m4 0h1m4 0h1"/>',
+    ]
+    entries = []
+    for (label, value, hint), path in zip(items, paths):
+        icon = f'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{path}</svg>'
+        entries.append(f"<div class='card'><div class='stat-icon'>{icon}</div><div class='card-copy'><div class='value'>{value}</div><div class='label'>{label}</div><div class='hint'>{hint}</div></div></div>")
+    show_html("<div class='findings-heading'><h2>研究主要發現</h2>"
+              f"<div><div class='answer'>{CONCLUSION}</div><div class='note'>{CONCLUSION_NOTE}</div></div></div>"
+              f"<div class='cards'>{''.join(entries)}</div>", ["findings-band"])
 
 
 def plain_table(headers, rows, number_columns=()):
@@ -176,22 +193,29 @@ def open_station(name):
 @solara.component
 def OverviewPage():
     info = data.info()
-    show_html(f"<h1>{TITLE}</h1><div class='sub'>{SUBTITLE}</div>"
-              f"<div class='answer'>{CONCLUSION}</div><div class='note'>{CONCLUSION_NOTE}</div>", ["hero"])
+    show_html(f"<figure class='hero-art'>{cover_photo()}</figure>"
+              f"<div class='hero-copy'><div class='hero-tag'>TAOYUAN AIRPORT MRT / 2014–2019</div>"
+              f"<h1>機場捷運通車，<br>有影響周邊房價嗎？</h1>"
+              f"<div class='sub'>桃園機場捷運 A10–A21 站 <span>｜</span> 2014–2019</div></div>"
+              f"<span class='photo-credit'>AI 生成情境示意，非實地攝影</span>", ["hero"])
     cards([
         ("住宅交易", f"{info['住宅交易筆數']:,} 筆", "桃園市，2014 年 7 月至 2019 年 9 月"),
         ("可分析車站", f"{len(ANALYZED)} / {len(STATIONS)} 站", "步行 1,000 公尺內：" + "、".join(ANALYZED) + "。放寬到 1,200 公尺時加入 A18"),
         ("對照格", f"{info['捐贈池格數']} 格", "1 公里網格，不碰到車站步行範圍"),
         ("比較期間", "10 + 10 季", "通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3"),
     ])
-    with solara.Div(classes=["half"]):
-        with solara.Column(classes=["section"], gap="8px"):
+    with solara.Div(classes=["half", "overview-grid"]):
+        with solara.Column(classes=["section", "map-section"], gap="10px"):
             heading("研究車站和步行 1,000 公尺範圍", "紫色是可分析的站，灰色是交易不足的站。<b>點車站看結果。</b>")
             sites = data.site_counts()["合計_不含2017Q1"]
             maps.OverviewMap(sites.to_dict(), open_station)
-            show_html(f"<p class='hint'>圓越大，步行範圍內的住宅交易越多（不含 2017Q1）。</p>")
+            show_html(f"<p class='hint'>圓越大，步行範圍內的住宅交易越多（不含 2017Q1）。</p><p class='hint'>{SUBTITLE}</p>")
         with solara.Column(classes=["section"], gap="12px"):
             heading("研究方法")
+            with solara.Column(classes=["workflow"], gap="6px"):
+                solara.Button("01　資料探索", outlined=True, color="primary", on_click=lambda: tab.set(EDA_TAB))
+                solara.Button("02　DiD 檢查", outlined=True, color="primary", on_click=lambda: tab.set(DID_TAB))
+                solara.Button("03　合成控制法", outlined=True, color="primary", on_click=lambda: tab.set(STATION_TAB))
             show_html("<ol class='body'>"
                       "<li>找出沒有捷運、交易夠多的 1 公里網格。</li>"
                       "<li>把其中幾格依比例混合，讓它在通車前的單價走勢接近車站周邊。這叫<b>合成控制法</b>。</li>"
@@ -262,8 +286,7 @@ def mix_note(shares, name, kind):
 
 @solara.component
 def EdaPage():
-    show_html("<h2>交易資料概況</h2><p class='body'>這一頁只描述資料，說明哪些站可以分析、為什麼要先調整單價。"
-              "<b>通車前後的不同，不能直接當成捷運的影響。</b></p>")
+    page_intro("01", "資料探索 / DATA", "交易資料概況", "這一頁只描述資料，說明哪些站可以分析、為什麼要先調整單價。<b>通車前後的不同，不能直接當成捷運的影響。</b>")
     counts = data.walk_counts(eda_walk.value)
     enough = data.enough_stations(counts)
     with solara.Column(classes=["section"], gap="6px"):
@@ -287,9 +310,9 @@ def EdaPage():
     with solara.Column(classes=["section"], gap="14px"):
         with solara.Row(gap="12px", style={"align-items": "center", "flex-wrap": "wrap"}):
             show_html("<h2>選一站，比較通車前後</h2>")
-            with solara.ToggleButtonsSingle(value=name, on_value=eda_station.set):
+            with solara.ToggleButtonsSingle(value=name, on_value=eda_station.set, classes=["choices"]):
                 for option in EDA_STATIONS:
-                    with solara.Button(value=option, text=True, classes=["two-line"]):
+                    with solara.Button(value=option, text=True, classes=["choice", "two-line"]):
                         solara.HTML(tag="div", unsafe_innerHTML=f"{option}<small>{STATION_NAMES[option]}</small>")
         show_html("<p class='hint'>固定用步行 1,000 公尺內的交易，不會隨上面的拉桿改變。通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3，不含 2017Q1。"
                   + ("A18 在 1,000 公尺內有一季只有 2 筆，放寬到 1,200 公尺才能做合成控制法。" if name not in ANALYZED else "") + "</p>")
@@ -303,9 +326,9 @@ def EdaPage():
                 kind = eda_mix.value
                 finding, note = mix_note(shares, name, kind)
                 heading("通車前後賣的房子一樣嗎？", finding)
-                with solara.ToggleButtonsSingle(value=kind, on_value=eda_mix.set):
+                with solara.ToggleButtonsSingle(value=kind, on_value=eda_mix.set, classes=["choices"]):
                     for option in charts.MIX_COLORS:
-                        solara.Button(option, value=option, text=True)
+                        solara.Button(option, value=option, text=True, classes=["choice"])
                 solara.FigurePlotly(charts.mix_chart(shares, name, kind), dependencies=[name, kind])
                 show_html(f"<p class='hint'>{note}</p>")
         show_html("<b>其他特徵</b>", ["hint", "next-check"])
@@ -345,8 +368,8 @@ def OptionList(title, options, value, on_pick):
     show_html(title, ["hint"])
     with solara.Column(gap="4px", classes=["options"]):
         for option, label in options:
-            solara.Button(label, on_click=lambda option=option: on_pick(option), small=True, text=option != value,
-                          color="primary" if option == value else None)
+            solara.Button(label, on_click=lambda option=option: on_pick(option), small=True, text=True,
+                          classes=["choice", "picked"] if option == value else ["choice"])
 
 
 def fit_note(row):
@@ -440,8 +463,7 @@ def StationPage():
     walk = walk_limit.value
     usable = ANALYZED_BY_WALK[walk]
     can_use = station.value in usable
-    show_html("<h2>各站的單價，通車後變了嗎？</h2><p class='body'>用沒有捷運的 1 公里網格，混合出一個"
-              "<b>「沒有通車的車站周邊」</b>，再和真實單價比較。</p>")
+    page_intro("03", "車站分析 / SYNTHETIC CONTROL", "各站的單價，通車後變了嗎？", "用沒有捷運的 1 公里網格，混合出一個<b>「沒有通車的車站周邊」</b>，再和真實單價比較。")
     with solara.Div(classes=["side-layout"]):
         with solara.Column(classes=["section", "side"], gap="6px"):
             heading("選一站", "灰色的站交易不足")
@@ -585,9 +607,9 @@ def WalkRange(limits):
     maps.WalkMap(map_year.value, *limits)
     with solara.Row(gap="8px", style={"align-items": "center", "flex-wrap": "wrap"}):
         show_html("看哪一年的步行範圍：", ["hint"])
-        with solara.ToggleButtonsSingle(value=map_year.value, on_value=map_year.set):
+        with solara.ToggleButtonsSingle(value=map_year.value, on_value=map_year.set, classes=["choices"]):
             for year in range(2014, 2020):
-                solara.Button(f"{year}", value=year, text=True, small=True)
+                solara.Button(f"{year}", value=year, text=True, small=True, classes=["choice"])
     show_html("<p class='hint'>檢定使用交易當年年底的路網；通車前的年份，是到未來車站位置的步行距離。地圖每格約 20 公尺，只用於畫圖。</p>")
 
 
@@ -601,14 +623,13 @@ def DidPage():
     grid = grid[(grid["路網"] == did.NETWORK) & grid["p值"].notna()]
     rejected = int((grid["p值"] < 0.05).sum())
 
-    show_html("<h2>DiD 的前提成立嗎？</h2><p class='body'>DiD 比較車站附近（處理組）和稍遠處（對照組）的房價變化，"
-              "前提是<b>通車前兩組走勢平行</b>。調整距離，看看這個前提穩不穩定。</p>")
+    page_intro("02", "平行趨勢 / DIFFERENCE-IN-DIFFERENCES", "DiD 的前提成立嗎？", "DiD 比較車站附近（處理組）和稍遠處（對照組）的房價變化，前提是<b>通車前兩組走勢平行</b>。調整距離，看看這個前提穩不穩定。")
     with solara.Div(classes=["side-layout"]):
         with solara.Column(classes=["section", "side"], gap="6px"):
             heading("調整距離", "到最近研究車站出口的步行距離。圖和檢定會重新計算。")
             LimitSliders()
             show_html(did_status(event), ["numbers"])
-            solara.Button("回到預設距離", text=True, small=True, color="primary", on_click=lambda: set_limits(1000, 1300, 2500))
+            solara.Button("回到預設距離", outlined=True, color="primary", on_click=lambda: set_limits(1000, 1300, 2500))
 
         with solara.Column(classes=["steps"], gap="14px"):
             with solara.Column(classes=["section"], gap="6px"):
@@ -653,7 +674,8 @@ def DidPage():
 
 @solara.component
 def DataPage():
-    with solara.Div(classes=["half"]):
+    page_intro("04", "資料與限制 / METHODOLOGY", "資料如何成為證據？", "從原始實價登錄到分析樣本，清楚交代篩選、可分析範圍及研究限制。")
+    with solara.Div(classes=["half", "data-grid"]):
         with solara.Column(classes=["section"], gap="8px"):
             heading("從原始資料到分析樣本", "單位：筆。資料是桃園市不動產買賣實價登錄。")
             steps = data.table("10_資料處理筆數.csv")
@@ -724,10 +746,10 @@ def TopBar():
 @solara.component
 def Page():
     solara.Title("".join(SITE_NAME) + "｜" + SITE_TOPIC)
-    solara.Style(CSS)
+    solara.Style(CSS + (Path(__file__).parent / "editorial.css").read_text(encoding="utf-8"))
     KeepMapsCentered()
     ScrollToTop(page=tab.value)
     solara.lab.theme.themes.light.primary = PURPLE
     TopBar()
-    with solara.Column(classes=["page"], gap="16px"):
+    with solara.Column(classes=["page", f"page-{tab.value}"], gap="22px"):
         [OverviewPage, EdaPage, DidPage, StationPage, DataPage][tab.value]()

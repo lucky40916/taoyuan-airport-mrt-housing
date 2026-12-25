@@ -84,9 +84,10 @@ def only_layers(pairs):
     return [layer for _, layer in pairs]
 
 
-def show_map(layers, height, center=MAP_CENTER, zoom=11):
+def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None):
+    # min_zoom：最小縮放。設成和 zoom 一樣，就只能放大和平移，不能再縮小
     # keyboard=False：避免點地圖時搶走焦點、讓頁面跳動，害網格點不到
-    ipyleaflet.Map.element(center=center, zoom=zoom, layers=layers, scroll_wheel_zoom=True, keyboard=False,
+    ipyleaflet.Map.element(center=center, zoom=zoom, min_zoom=min_zoom, layers=layers, scroll_wheel_zoom=True, keyboard=False,
                            layout={"height": height, "width": "100%"})
 
 
@@ -163,4 +164,4 @@ def WalkMap(year, treat, start, end):
     url = solara.use_memo(make_url, [year, treat, start, end])
     bounds = data.distance_grid()["bounds"].tolist()
     overlay = ipyleaflet.ImageOverlay.element(url=url, bounds=bounds, opacity=0.8).key(f"{year}-{treat}-{start}-{end}")
-    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "540px", center=(25.022, 121.225), zoom=12)
+    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "540px", center=(25.022, 121.225), zoom=12, min_zoom=12)
