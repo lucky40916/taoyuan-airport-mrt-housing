@@ -24,7 +24,7 @@ WALK_OPTIONS = list(range(500, 1501, 100))      # 熱度圖拉桿，和 data/15_
 eda_walk = solara.reactive(MAIN_WALK)
 pool = solara.reactive("全桃園")
 walk_limit = solara.reactive(MAIN_WALK)
-DID_DEFAULT = (MAIN_WALK, 1300, 2500)           # DiD 預設距離：處理組上限、對照組起點、對照組上限
+DID_DEFAULT = (CHECK_WALK, 1300, 2500)          # DiD 預設距離：處理組上限、對照組起點、對照組上限
 treat_max = solara.reactive(DID_DEFAULT[0])
 control_min = solara.reactive(DID_DEFAULT[1])
 control_max = solara.reactive(DID_DEFAULT[2])
@@ -218,7 +218,7 @@ def OverviewPage():
                 show_html(f"<div class='question-label'>研究問題</div><p>{QUESTION}</p>", ["question"])
                 heading("研究方法")
                 show_html("<ol class='body'>"
-                          f"<li><b>DiD 平行趨勢檢查</b>：比較步行 {MAIN_WALK:,} 公尺內與外圍對照區在通車前的住宅單價走勢。</li>"
+                          f"<li><b>DiD 平行趨勢檢查</b>：比較步行 {CHECK_WALK:,} 公尺內與外圍對照區在通車前的住宅單價走勢。</li>"
                           f"<li><b>合成控制法（SCM）逐站分析</b>：以固定的 2016 年底步行路網界定各站步行 {MAIN_WALK:,} 公尺範圍，將全桃園捐贈池的網格加權，使合成單價盡量貼近各站通車前的走勢。</li>"
                           "<li><b>結果解讀</b>：比較通車後的實際與合成單價，並搭配通車前擬合與安慰劑檢定判讀。</li>"
                           f"<li><b>範圍比較</b>：保留步行 {CHECK_WALK:,} 公尺的 SCM 結果，觀察範圍改變後的交易筆數、擬合程度及通車後價差。</li></ol>")
