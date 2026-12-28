@@ -11,6 +11,12 @@ app_port: 7860
 
 桃園機場捷運 A10–A21 站的互動網頁。115-1 計量方法選論（彰化師範大學地理系）第四組期末專題。
 
+## 直接看網頁
+
+**<https://lucky40916.github.io/taoyuan-airport-mrt-housing/>**
+
+點開就能看，不用登入或安裝。這是由本專案的 Solara 網頁匯出的靜態版，各種選項的結果都已事先算好；要執行原本的程式，請看下一節。
+
 ## 在 GitHub Codespaces 執行
 
 1. 在這個 repository 按 `Code` → `Codespaces` → `Create codespace`。
@@ -47,6 +53,7 @@ app_port: 7860
 | `src/charts.py`、`src/maps.py` | 圖表、地圖 |
 | `src/ui.py` | 六個分頁 |
 | `src/editorial.css`、`src/editorial.py` | 網頁外觀、首頁的照片和研究區地圖（`src/study_area_map.jpg`，本組繪製） |
+| `docs/index.html` | 上面網址用的靜態版網頁，由 Solara 網頁匯出，不會隨程式自動更新 |
 | `data/10_*` | 步行 1,000 公尺的 SCM 結果，以及車站、市界等共用圖層 |
 | `data/11_*` | DiD 頁即時計算用的資料 |
 | `data/13_*` | 步行 1,000 公尺的各站筆數和敘述統計 |
