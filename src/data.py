@@ -79,7 +79,7 @@ def did_result(treat, start, end):
     return {"prices": did.quarterly_prices(sample), "event": did.event_study(sample)}
 
 
-# ---------- 資料探索頁的熱度圖 ----------
+# ---------- 資料概況頁的熱度圖 ----------
 
 def walk_counts(limit):
     """車站周邊：步行 limit 公尺內，12 站每季的筆數（2016 年底路網）。"""

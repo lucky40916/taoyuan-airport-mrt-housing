@@ -10,7 +10,7 @@ import numpy as np
 import solara
 
 from . import data
-from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, INK, MAIN_WALK, MAP_CENTER, MUTED, PURPLE,
+from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, MAIN_WALK, MAP_CENTER, MUTED, PRICE_COLORS, PURPLE,
                      PURPLE_MID, STATION_NAMES, SYNTHETIC, TREAT)
 
 
@@ -84,10 +84,11 @@ def only_layers(pairs):
     return [layer for _, layer in pairs]
 
 
-def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None):
+def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None, wheel=True):
     # min_zoom：最小縮放。設成和 zoom 一樣，就只能放大和平移，不能再縮小
-    # keyboard=False：避免點地圖時搶走焦點、讓頁面跳動，害網格點不到
-    ipyleaflet.Map.element(center=center, zoom=zoom, min_zoom=min_zoom, layers=layers, scroll_wheel_zoom=True, keyboard=False,
+    # wheel=False：滑鼠滾輪不縮放地圖，留給頁面捲動；+／− 按鈕照常可用
+    # keyboard=False：避免點地圖時搶走焦點、讓頁面跳動，害車站點不到
+    ipyleaflet.Map.element(center=center, zoom=zoom, min_zoom=min_zoom, layers=layers, scroll_wheel_zoom=wheel, keyboard=False,
                            layout={"height": height, "width": "100%"})
 
 
@@ -99,20 +100,21 @@ def OverviewMap(counts, on_station):
     area = ipyleaflet.GeoJSON.element(
         data=walk, style={"weight": 1},
         style_callback=lambda f: {"color": PURPLE_MID if f["properties"]["交易足夠"] else "#8a8996", "fillOpacity": 0.3})
-    show_map([basemap(), city_border(), area, *only_layers(sites)], "460px", center=(25.022, 121.232), zoom=12)
+    show_map([basemap(), city_border(), area, *only_layers(sites)], "460px", center=(25.0259, 121.2413), zoom=12, wheel=False)
     use_station_click(sites, on_station)
 
 
 @solara.component
-def DonorMap(walk_limit, station, pool, selected, on_station):
-    """車站分析頁：捐贈池網格，用到的格子依權重上色。點格子看內容，點車站就切換。"""
+def DonorMap(walk_limit, station, pool, on_station):
+    """合成控制法頁：捐贈池網格，用到的格子依權重上色。滑鼠移到格子看內容，點車站就切換。"""
     sites = station_layers(station, usable=ANALYZED_BY_WALK[walk_limit])
     weights = data.pick("合成權重.csv", walk_limit, station, pool).set_index("範圍編號")["權重_%"].to_dict()
     pool_ids = set(data.pick("安慰劑差距.csv", walk_limit, station, pool)["範圍編號"])
 
     def style(feature):
         cell = feature["properties"]["範圍編號"]
-        outline = {"color": INK, "weight": 3} if cell == selected.value else {"color": "white", "weight": 0.8}
+        # className 讓 cell_tips.vue 知道滑鼠停在哪一格
+        outline = {"color": "white", "weight": 0.8, "className": f"donor-cell cell-{cell}"}
         if cell in weights:
             return {**outline, "fillColor": SYNTHETIC, "fillOpacity": 0.45 + 0.5 * min(weights[cell], 50) / 50}
         return {**outline, "fillColor": "#a9a7ba", "fillOpacity": 0.38}
@@ -121,18 +123,29 @@ def DonorMap(walk_limit, station, pool, selected, on_station):
         cells = filtered(data.walk_file("網格.geojson", walk_limit), lambda p: p["範圍編號"] in pool_ids)
         return ipyleaflet.GeoJSON.element(data=cells, style_callback=style, hover_style={"weight": 2, "color": PURPLE_MID})
 
-    grid = make_grid().key(f"{walk_limit}-{station}-{pool}-{selected.value}")
-
-    def listen():
-        widget = solara.get_widget(grid)
-        widget.on_click(lambda **event: selected.set(event["feature"]["properties"]["範圍編號"]))
+    grid = make_grid().key(f"{walk_limit}-{station}-{pool}")
 
     walk = ipyleaflet.GeoJSON.element(data=filtered(data.walk_file("步行範圍.geojson", walk_limit), lambda p: p["車站"] == station),
                                       style={"color": PURPLE, "weight": 1.5, "fillColor": PURPLE_MID, "fillOpacity": 0.35})
     show_map([basemap(), city_border(), grid, walk.key(f"walk-{walk_limit}-{station}"), *only_layers(sites)], "530px",
-             center=(24.98, 121.2), zoom=11)
-    solara.use_effect(listen, [walk_limit, station, pool, selected.value])
+             center=(24.9634, 121.2497), zoom=11, wheel=False)
     use_station_click(sites, on_station)
+
+
+@solara.component
+def PriceMap(period):
+    """資料概況頁：全市每格的單價中位數。period 是「通車前」或「通車後」，兩張圖共用同一組分級。"""
+    def style(feature):
+        info = feature["properties"]
+        # className 讓 cell_tips.vue 知道滑鼠停在哪一格
+        return {"color": "white", "weight": 0.5, "className": f"donor-cell cell-{info['範圍編號']}",
+                "fillColor": PRICE_COLORS[info[f"{period}_級別"]], "fillOpacity": 0.8}
+
+    cells = ipyleaflet.GeoJSON.element(data=filtered("20_單價網格.geojson", lambda p: True), style_callback=style,
+                                       hover_style={"weight": 2, "color": PURPLE_MID})
+    towns = ipyleaflet.GeoJSON.element(data=copy.deepcopy(data.layer("20_行政區界.geojson")),
+                                       style={"color": MUTED, "weight": 1, "fillOpacity": 0, "interactive": False})
+    show_map([basemap(), cells, towns, *only_layers(station_layers())], "500px", center=(24.965, 121.215), zoom=11, min_zoom=10, wheel=False)
 
 
 # ---------- DiD 步行範圍 ----------
@@ -154,7 +167,7 @@ def palette_png(classes, colors):
 
 @solara.component
 def WalkMap(year, treat, start, end):
-    """DiD 頁：依目前距離把每一格分成處理組、間隔區、對照組。"""
+    """DiD 頁：依目前距離把每一格分成處理組、緩衝區、對照組。"""
     def make_url():
         meters = data.distance_grid()[str(year)]
         classes = np.select([meters <= treat, meters <= start, meters <= end], [1, 2, 3], 0).astype(np.uint8)
@@ -164,4 +177,4 @@ def WalkMap(year, treat, start, end):
     url = solara.use_memo(make_url, [year, treat, start, end])
     bounds = data.distance_grid()["bounds"].tolist()
     overlay = ipyleaflet.ImageOverlay.element(url=url, bounds=bounds, opacity=0.8).key(f"{year}-{treat}-{start}-{end}")
-    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "540px", center=(25.022, 121.225), zoom=12, min_zoom=12)
+    show_map([basemap(), city_border(), overlay, *only_layers(station_layers())], "325px", center=(25.012, 121.225), zoom=11, min_zoom=11, wheel=False)

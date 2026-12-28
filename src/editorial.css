@@ -19,7 +19,7 @@
 .brand .topic { color: #676571; font-size: 11px; margin-top: 3px; }
 .topbar .menu { min-width: 0; max-width: 100%; }
 .topbar .v-tabs-bar { background: transparent !important; }
-.topbar .v-tab { min-height: 58px; padding: 0 19px; font-size: 14px; font-weight: 650; color: #676571 !important; }
+.topbar .v-tab { min-height: 58px; padding: 0 18px; font-size: 16px; font-weight: 650; color: #676571 !important; }
 .topbar .v-tab--active { color: var(--site-violet) !important; }
 .topbar .v-tabs-slider { height: 3px !important; }
 .page { max-width: 1440px; padding: 26px 32px 64px; color: var(--site-ink); }
@@ -96,20 +96,17 @@
 .plain td { border-bottom-color:#e0dfe7 !important; padding: 9px 10px !important; }
 .plain tr:hover td { background:#f9f9fb; }
 .data-grid { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); }
-.data-grid .sites { overflow:auto; }
-.data-grid .sites table { min-width: 620px; }
 .page .leaflet-container { border-radius: 0; }
 .page .matrix { gap: 7px; }
 @media(max-width:1100px) {
   .hero { padding:24px 0;gap:28px; }
-  .topbar .v-tab { padding-inline: 14px; }
+  .topbar .v-tab { padding-inline: 9px; font-size: 16px; }
   .side-layout { grid-template-columns: 250px minmax(0,1fr); }
   .data-grid { grid-template-columns: minmax(0,1fr); }
-  .data-grid .sites table { min-width:620px; }
 }
 @media(max-width:860px) {
   .topbar-inner { padding: 12px 16px 0; gap: 5px; align-items:stretch; }
-  .topbar .v-tab { min-height: 49px; padding: 0 13px; font-size:13px; }
+  .topbar .v-tab { min-height: 49px; padding: 0 13px; font-size:15px; }
   .brand img {width: 38px;}
   .brand .name {font-size:17px;}
   .page { padding: 15px 16px 42px; }
@@ -237,8 +234,6 @@
 .home-body {width:calc(100% - 64px);max-width:1376px;align-self:center;margin:22px auto 0!important;}
 .page-0 .section, .page-4 .section {border:1px solid #e6e0ef;border-top:3px solid #6c4b9a;}
 .page-0 .section h2, .page-4 .section h2 {color:#422967;}
-.design th {width:88px;white-space:nowrap;vertical-align:top;}
-.design td {line-height:1.65;}
 .study-area {display:block;width:100%;height:auto;}
 .page .members {list-style:none;display:flex;flex-wrap:wrap;gap:8px 26px;margin:20px 0 0;padding:0!important;font-size:15px;color:#fff;}
 .members li {display:grid;gap:1px;}
@@ -269,3 +264,29 @@
   .timeline-list li.policy {border-left-color:#c2620f;}
   .timeline-list b {font-variant-numeric:tabular-nums;margin-right:6px;}
 }
+
+/* 地圖網格的提示框，樣子和圖表的提示框一致 */
+.cell-tip {position:fixed;z-index:3000;pointer-events:none;background:rgba(255,255,255,.96);border:1px solid #8a8996;padding:7px 10px;font-size:13px;line-height:1.6;color:#26243a;white-space:nowrap;}
+.cell-tip b {color:#3C3489;}
+.donor-cell {cursor:default;}
+
+/* 資料概況頁：通車前、通車後兩張地圖並排 */
+.map-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.map-title {margin-bottom:0!important;}
+@media(max-width:860px) {.map-pair {grid-template-columns:minmax(0,1fr);}}
+
+/* DiD 頁左欄：上面是拉桿，下面是縮小的範圍地圖 */
+.side-stack {padding:0;background:transparent;}
+.side-stack .section {padding:14px 15px;}
+.side-stack .section:first-child {border-top-color:var(--site-violet);}
+.side-stack .section h2 {font-size:18px;}
+@media(min-width:861px) {
+  .did-layout {grid-template-columns:300px minmax(0,1fr);}
+  .side-stack .choices {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%;}
+  .side-stack .choices .choice {min-width:0!important;width:100%;padding:0!important;font-size:12px;}
+}
+
+/* 標題下面沒有說明文字時，不留說明文字的空間 */
+.page-intro:not(:has(.body)) {padding-bottom:10px;}
+.page-intro:not(:has(.body)) h1 {margin-bottom:0;}
+.count-slider {margin-top:0!important;}
