@@ -255,6 +255,8 @@ def OverviewPage():
                     show_html("<b>每月交易筆數</b>（2013 年 1 月至 2019 年 10 月）", ["hint"])
                     solara.FigurePlotly(charts.monthly_chart(data.table("19_每月交易筆數.csv")), dependencies=[])
                     show_html("<p class='hint'>這是「排除日期缺值」後的筆數，還沒有排除預售屋、定位失敗和非住宅用途。2013 年以前的 968 筆沒有畫出來。</p>")
+            with solara.Row():
+                solara.Button("看資料概況", color="primary", on_click=lambda: tab.set(EDA_TAB))
 
         with solara.Column(classes=["section"], gap="12px"):
             heading("小組分工")
@@ -788,6 +790,8 @@ def ResultPage():
                   + ("<b>都沒有低於 0.05，結論沒有改變</b>。" if min(p_values) >= 0.05 else "<b>有些低於 0.05，結論會隨設定改變</b>。"), ["verdict"])
         least = data.site_counts(CHECK_WALK).at["A18", "最少一季"]
         show_html(f"<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析：A18 在 {CHECK_WALK:,} 公尺內，最少的一季只有 {least} 筆，未達 {info['每季最少筆數']} 筆。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
+        with solara.Row():
+            solara.Button("看限制與結論", color="primary", on_click=lambda: tab.set(LIMIT_TAB))
 
 
 # ---------- 第 6 頁：限制與結論 ----------
