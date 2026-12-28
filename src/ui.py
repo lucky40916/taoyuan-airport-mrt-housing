@@ -138,8 +138,7 @@ def cards(items):
     for (label, value, hint), path in zip(items, paths):
         icon = f'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{path}</svg>'
         entries.append(f"<div class='card'><div class='stat-icon'>{icon}</div><div class='card-copy'><div class='value'>{value}</div><div class='label'>{label}</div><div class='hint'>{hint}</div></div></div>")
-    show_html("<div class='findings-heading'><h2>研究主要發現</h2>"
-              f"<div><div class='answer'>{CONCLUSION}</div><div class='note'>{CONCLUSION_NOTE}</div></div></div>"
+    show_html("<div class='findings-heading'><h2>使用的資料</h2></div>"
               f"<div class='cards'>{''.join(entries)}</div>", ["findings-band"])
 
 
@@ -171,14 +170,6 @@ def choose(new_station=None, new_pool=None, new_walk=None):
     if new_pool:
         pool.set(new_pool)
 
-
-def open_station(name):
-    """從別的分頁切到合成控制法，並選好那一站。"""
-    choose(new_station=name)
-    tab.set(STATION_TAB)
-
-
-# ---------- 第 1 頁：研究介紹 ----------
 
 def member_lines():
     """封面的組員名單。有填分工才顯示分工。"""
@@ -767,7 +758,7 @@ def effect_table():
 @solara.component
 def ResultPage():
     info = data.info()
-    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "先看結論，再看效果多大、換設定後結論會不會改變，最後看哪些車站可以分析。")
+    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "先看用了哪些資料，再看效果多大，最後看換設定後結論會不會改變。")
     cards([
         ("住宅交易", f"{info['住宅交易筆數']:,} 筆", "桃園市，2014 年 7 月至 2019 年 9 月"),
         ("可分析車站", f"{len(ANALYZED)} / {len(STATIONS)} 站", f"步行 {MAIN_WALK:,} 公尺內，每一季都有 {info['每季最少筆數']} 筆以上"),
@@ -795,23 +786,8 @@ def ResultPage():
             p_values = compare_settings()
         show_html(f"{len(p_values)} 種組合的 p 值是 {min(p_values):.2f}–{max(p_values):.2f}，"
                   + ("<b>都沒有低於 0.05，結論沒有改變</b>。" if min(p_values) >= 0.05 else "<b>有些低於 0.05，結論會隨設定改變</b>。"), ["verdict"])
-        show_html("<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
-    with solara.Div(classes=["half", "overview-grid"]):
-        with solara.Column(classes=["section", "map-section"], gap="10px"):
-            heading(f"研究車站和步行 {MAIN_WALK:,} 公尺範圍", "紫色是可分析的站，灰色是交易不足的站。<b>點車站看結果。</b>")
-            sites = data.site_counts()["合計_不含2017Q1"]
-            maps.OverviewMap(sites.to_dict(), open_station)
-            show_html("<p class='hint'>圓越大，步行範圍內的住宅交易越多（不含 2017Q1）。</p>")
-        with solara.Column(classes=["section"], gap="12px"):
-            heading("達到 SCM 交易門檻的車站")
-            need, least = info["每季最少筆數"], data.site_counts(CHECK_WALK).at["A18", "最少一季"]
-            main, check = ANALYZED_BY_WALK[MAIN_WALK], ANALYZED_BY_WALK[CHECK_WALK]
-            show_html("<ul class='body'>"
-                      f"<li><b>{MAIN_WALK:,} 公尺（主分析）</b>：{'、'.join(main)} 共 {len(main)} 站，在分析的 20 季中每季皆有至少 {need} 筆住宅交易。</li>"
-                      f"<li><b>{CHECK_WALK:,} 公尺（範圍比較）</b>：{'、'.join(check)} 共 {len(check)} 站達到門檻。A18 最少的一季只有 {least} 筆，放寬到 {MAIN_WALK:,} 公尺後才符合條件。</li>"
-                      f"<li><b>安慰劑檢定</b>：使用全桃園捐贈池時，{MAIN_WALK:,} 公尺與 {CHECK_WALK:,} 公尺的最低 p 值分別為 {data.lowest_p(MAIN_WALK):.2f} 與 {data.lowest_p(CHECK_WALK):.2f}，皆出現在 A21 環北站。</li></ul>")
-            with solara.Row(gap="10px", style={"flex-wrap": "wrap"}):
-                solara.Button("看各站結果", color="primary", on_click=lambda: tab.set(STATION_TAB))
+        least = data.site_counts(CHECK_WALK).at["A18", "最少一季"]
+        show_html(f"<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析：A18 在 {CHECK_WALK:,} 公尺內，最少的一季只有 {least} 筆，未達 {info['每季最少筆數']} 筆。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
 
 
 # ---------- 第 6 頁：限制與結論 ----------
@@ -830,21 +806,16 @@ def LimitPage():
                   "<li><b>車站範圍</b>：只代表 A17、A18、A19、A21，其他 8 站交易不足，不能套用這個結論。</li>"
                   "<li><b>資料期間</b>：只到 2019 年 9 月，不代表之後或現在的房價。</li></ul>")
     with solara.Column(classes=["section"], gap="8px"):
-        heading("資料來源")
+        heading("參考資料")
         show_html("<ul class='body'>"
-                  "<li>住宅交易：內政部不動產交易實價登錄。</li>"
-                  "<li>步行路網：© OpenStreetMap contributors，各年底版本。SCM 用 2016 年底路網，DiD 頁用交易當年年底路網。</li>"
-                  "<li>行政界與地圖底圖（臺灣通用電子地圖，灰階）：內政部國土測繪中心。車站：© OpenStreetMap contributors。</li>"
-                  "<li>首頁研究區地圖：高程用內政部地政司 2025 年版全臺灣 20 公尺網格數值地形模型，臺鐵與高鐵線位用交通部 GIS-T，本研究整理繪製。</li>"
-                  "<li>步行路網工具：Boeing, G. (2025). Modeling and analyzing urban networks and amenities with OSMnx. "
-                  "<i>Geographical Analysis, 57</i>(4), 567–577. "
+                  "<li>住商不動產（2026 年 9 月 5 日）。捷運住宅是什麼？分構宅v.s共構宅的差異＆優缺點一次全解析！ "
+                  "<a href='https://www.hbhousing.com.tw/news/detail.aspx?num=5865' target='_blank'>www.hbhousing.com.tw/news/detail.aspx?num=5865</a></li>"
+                  "<li>Boeing, G. (2025). Modeling and analyzing urban networks and amenities with OSMnx. <i>Geographical Analysis, 57</i>(4), 567–577. "
                   "<a href='https://doi.org/10.1111/gean.70009' target='_blank'>doi.org/10.1111/gean.70009</a></li>"
-                  "<li>平移做法：Ferman, B., & Pinto, C. (2021). Synthetic controls with imperfect pretreatment fit. "
-                  "<i>Quantitative Economics, 12</i>(4), 1197–1221. "
+                  "<li>Ferman, B., & Pinto, C. (2021). Synthetic controls with imperfect pretreatment fit. <i>Quantitative Economics, 12</i>(4), 1197–1221. "
                   "<a href='https://doi.org/10.3982/QE1596' target='_blank'>doi.org/10.3982/QE1596</a></li>"
-                  "<li>平行趨勢檢定的限制：Roth, J. (2022). Pretest with caution: Event-study estimates after testing for parallel trends. "
-                  "<i>American Economic Review: Insights, 4</i>(3), 305–322. "
-                  "<a href='https://doi.org/10.1257/aeri.20210236' target='_blank'>doi.org/10.1257/aeri.20210236</a></li></ul>")
+                  "<li>Roth, J. (2022). Pretest with caution: Event-study estimates after testing for parallel trends. "
+                  "<i>American Economic Review: Insights, 4</i>(3), 305–322. <a href='https://doi.org/10.1257/aeri.20210236' target='_blank'>doi.org/10.1257/aeri.20210236</a></li></ul>")
 
 
 # ---------- 整個網頁 ----------

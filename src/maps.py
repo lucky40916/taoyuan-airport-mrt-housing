@@ -10,7 +10,7 @@ import numpy as np
 import solara
 
 from . import data
-from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, MAIN_WALK, MAP_CENTER, MUTED, PRICE_COLORS, PURPLE,
+from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, MAP_CENTER, MUTED, PRICE_COLORS, PURPLE,
                      PURPLE_MID, STATION_NAMES, SYNTHETIC, TREAT)
 
 
@@ -90,18 +90,6 @@ def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None, wheel=Tr
     # keyboard=False：避免點地圖時搶走焦點、讓頁面跳動，害車站點不到
     ipyleaflet.Map.element(center=center, zoom=zoom, min_zoom=min_zoom, layers=layers, scroll_wheel_zoom=wheel, keyboard=False,
                            layout={"height": height, "width": "100%"})
-
-
-@solara.component
-def OverviewMap(counts, on_station):
-    """結果頁：12 站、交易筆數和主分析的步行範圍。點車站就看它的結果。"""
-    sites = station_layers(counts=counts)
-    walk = filtered(data.walk_file("步行範圍.geojson", MAIN_WALK), lambda p: True)
-    area = ipyleaflet.GeoJSON.element(
-        data=walk, style={"weight": 1},
-        style_callback=lambda f: {"color": PURPLE_MID if f["properties"]["交易足夠"] else "#8a8996", "fillOpacity": 0.3})
-    show_map([basemap(), city_border(), area, *only_layers(sites)], "460px", center=(25.0259, 121.2413), zoom=12, wheel=False)
-    use_station_click(sites, on_station)
 
 
 @solara.component

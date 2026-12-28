@@ -56,12 +56,6 @@ def donor_count(walk=MAIN_WALK):
     return int(results.loc[results["捐贈池"] == POOLS[0], "捐贈池格數"].iloc[0])
 
 
-def lowest_p(walk=MAIN_WALK, pool=POOLS[0]):
-    """一種步行距離和捐贈池下，所有車站的最小 p 值（平移版）。"""
-    results = table(walk_file("結果總表.csv", walk))
-    return results.loc[(results["做法"] == METHOD) & (results["捐贈池"] == pool), "p值"].min()
-
-
 # ---------- DiD ----------
 
 @lru_cache(maxsize=None)
