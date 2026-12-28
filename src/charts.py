@@ -2,7 +2,7 @@
 
 import plotly.graph_objects as go
 
-from .config import CONTROL, FULL_NAMES, GRID, INK, MUTED, PURPLE, REAL, SYNTHETIC, TREAT
+from .config import CONTROL, FULL_NAMES, GRID, INK, MUTED, POLICY, PURPLE, PURPLE_MID, REAL, SYNTHETIC, TREAT
 from .did import EVENT_QUARTERS, PRE_QUARTERS, QUARTERS, REFERENCE, TRANSITION
 
 FONT = "Noto Sans TC, Microsoft JhengHei, PingFang TC, sans-serif"
@@ -33,6 +33,62 @@ def with_gap(quarters, values):
     """補上 2017Q1 的空位，讓線在過渡季斷開。"""
     lookup = dict(zip(quarters, values))
     return [None if q not in lookup else float(lookup[q]) for q in QUARTERS]
+
+
+# ---------- 研究總覽 ----------
+
+PERIODS = [("通車前", "2014-07-01", "2016-12-31", "#e6e3fa"), ("過渡期", "2017-01-01", "2017-03-31", "#c9c7d3"),
+           ("通車後", "2017-04-01", "2019-09-30", "#fbe9d9")]
+# 時間軸標籤的位置：事件日期 → (標籤中心的年份, 高度)。事件太密，所以手動錯開；正的在上方，負的在下方
+LABEL_SPOTS = {
+    "1995-07-01": (1995.9, 1.0), "1996-10-01": (1997.2, 2.0), "1998-06-19": (1999.2, 1.0), "2003-05-24": (2002.6, 2.0),
+    "2004-03-09": (2004.4, 1.0), "2006-06-26": (2007.0, 2.0), "2012-08-01": (2011.0, -1.0), "2014-06-27": (2012.0, -2.0),
+    "2015-08-14": (2014.3, -1.0), "2016-01-01": (2016.2, -2.0), "2016-03-25": (2017.9, -1.0), "2016-11-20": (2013.6, 1.0),
+    "2017-01-25": (2015.0, 2.0), "2017-02-02": (2018.4, 2.0), "2017-03-02": (2019.6, 1.0), "2023-07-31": (2023.3, 1.0),
+}
+
+
+def year_number(date):
+    """日期換成小數年份，例如 2017-07-01 約是 2017.5。"""
+    year, month, day = (int(part) for part in date.split("-"))
+    return year + (month - 1) / 12 + (day - 1) / 365
+
+
+def timeline_chart(events):
+    """機捷里程碑（上方，紫色）和房市制度（下方，橘色）。"""
+    fig = base_figure("", height=390, quarters=False)
+    for name, start, end, color in PERIODS:
+        fig.add_shape(type="rect", x0=year_number(start), x1=year_number(end), y0=-2.75, y1=2.75, fillcolor=color, line_width=0, layer="below")
+    fig.add_shape(type="line", x0=1994.6, x1=2024.4, y0=0, y1=0, line=dict(color="#77758a", width=2), layer="below")
+    for _, row in events.iterrows():
+        color = POLICY if row["類別"] == "房市制度" else PURPLE_MID
+        x, y = LABEL_SPOTS[row["日期"]]
+        fig.add_annotation(x=year_number(row["日期"]), y=0, ax=x, ay=y, xref="x", yref="y", axref="x", ayref="y",
+                           text=f"{row['日期文字']}<br><b>{row['短標題']}</b>", font=dict(size=11, color=INK), align="center",
+                           showarrow=True, arrowhead=0, arrowwidth=1.2, arrowcolor=color, bgcolor="white", bordercolor=color, borderwidth=1, borderpad=3)
+    for label, color, keep in [("機場捷運", PURPLE_MID, events["類別"] != "房市制度"), ("房市制度", POLICY, events["類別"] == "房市制度")]:
+        part = events[keep]
+        fig.add_scatter(x=[year_number(d) for d in part["日期"]], y=[0] * len(part), mode="markers", name=label,
+                        marker=dict(size=11, color=color, line=dict(color="white", width=1.5)),
+                        customdata=part[["日期文字", "事件", "資料來源"]].to_numpy().tolist(),
+                        hovertemplate="%{customdata[0]}<br>%{customdata[1]}<br>來源：%{customdata[2]}<extra></extra>")
+    fig.update_layout(hovermode="closest", showlegend=False, margin=dict(l=8, r=8, t=6, b=30))
+    fig.update_xaxes(range=[1994.4, 2024.6], tickvals=list(range(1996, 2025, 2)), ticktext=[str(y) for y in range(1996, 2025, 2)])
+    fig.update_yaxes(range=[-2.75, 2.75], visible=False)
+    return fig
+
+
+def monthly_chart(monthly):
+    """清理後每月交易筆數；綠底是分析期間。"""
+    fig = base_figure("交易筆數（筆）", height=372, quarters=False)
+    fig.add_bar(x=monthly["交易月份"] + "-15", y=monthly["交易筆數"], marker_color="#8b83d6", name="",
+                hovertemplate="%{x|%Y 年 %m 月}<br>%{y:,} 筆<extra></extra>")
+    fig.add_shape(type="rect", x0="2014-07-01", x1="2019-10-01", y0=0, y1=1, yref="paper", fillcolor="#cfe6d8", opacity=0.55, line_width=0, layer="below")
+    fig.add_annotation(x="2017-02-15", y=1, yref="paper", yanchor="bottom", text="綠底：分析期間 2014-07 至 2019-09", showarrow=False, font=dict(size=12, color=INK))
+    fig.update_layout(showlegend=False, bargap=0.15, hovermode="closest", margin=dict(l=58, r=8, t=28, b=44))
+    fig.update_xaxes(type="date", dtick="M12", tickformat="%Y", range=["2012-10-01", "2020-03-01"], title="交易月份（依交易日期）")
+    fig.update_yaxes(tickformat=",")
+    return fig
 
 
 # ---------- 資料探索 ----------

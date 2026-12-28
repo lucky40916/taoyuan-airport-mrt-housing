@@ -93,7 +93,7 @@ def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None):
 
 @solara.component
 def OverviewMap(counts, on_station):
-    """總覽頁：12 站、交易筆數和主分析的步行範圍。點車站就看它的結果。"""
+    """結果頁：12 站、交易筆數和主分析的步行範圍。點車站就看它的結果。"""
     sites = station_layers(counts=counts)
     walk = filtered(data.walk_file("步行範圍.geojson", MAIN_WALK), lambda p: True)
     area = ipyleaflet.GeoJSON.element(
