@@ -75,11 +75,11 @@ def count_heatmap(counts, enough):
 
 
 def mix_chart(shares, station, kind):
-    """一站和對照格，通車前後的組成。kind 是「屋齡」或「建物型態」。"""
+    """一站和捐贈池，通車前後的組成。kind 是「屋齡」或「建物型態」。"""
     fig = base_figure("", height=300, quarters=False)
     data = shares.set_index(["比較組", "時期"])
     rows = [(station, "通車前"), (station, "通車後"), ("捐贈池", "通車前"), ("捐贈池", "通車後")]
-    labels = [f"{'對照格' if group == '捐贈池' else group} {period}" for group, period in rows]
+    labels = [f"{group} {period}" for group, period in rows]
     for name, color in MIX_COLORS[kind].items():
         values = [float(data.at[row, name]) for row in rows]
         fig.add_bar(x=values, y=labels, orientation="h", name=name, width=0.62,
@@ -97,9 +97,9 @@ def mix_chart(shares, station, kind):
 # ---------- 合成控制 ----------
 
 def price_chart(series):
-    """真實單價和合成單價。"""
+    """實際單價和合成單價。"""
     fig = base_figure("調整後單價（萬元／坪）", height=430)
-    lines = [("真實單價", "真實單價_萬元坪", REAL, "solid"), ("合成單價（平移）", "合成單價_萬元坪", SYNTHETIC, "dash")]
+    lines = [("實際單價", "真實單價_萬元坪", REAL, "solid"), ("合成單價（平移）", "合成單價_萬元坪", SYNTHETIC, "dash")]
     for name, column, color, dash in lines:
         fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series[column]), name=name, mode="lines+markers",
                         line=dict(color=color, width=2, dash=dash), marker=dict(size=7), connectgaps=False,
@@ -108,24 +108,24 @@ def price_chart(series):
 
 
 def placebo_chart(series, placebo, station):
-    """這一站的差距，和沒有捷運的對照格比。"""
-    fig = base_figure("真實比合成高多少（%）")
+    """這一站的差距，和捐贈池的網格比。"""
+    fig = base_figure("實際比合成高多少（%）")
     quarter_columns = [q for q in QUARTERS if q in placebo.columns]
-    # 所有對照格併成一條線，中間用空值斷開，畫起來比較快
+    # 所有捐贈池網格併成一條線，中間用空值斷開，畫起來比較快
     x_all, y_all = [], []
     for row in placebo[quarter_columns].itertuples(index=False):
         x_all += QUARTERS + [QUARTERS[-1]]
         y_all += with_gap(quarter_columns, row) + [None]
     fig.add_scatter(x=x_all, y=y_all, mode="lines", line=dict(color="rgba(150,148,168,0.28)", width=1),
-                    name=f"{len(placebo)} 個對照格", hoverinfo="skip", connectgaps=False)
-    for name, column in [("對照格第 95 百分位", "安慰劑差距P95_%"), ("對照格第 5 百分位", "安慰劑差距P5_%")]:
+                    name=f"{len(placebo)} 個捐贈池網格", hoverinfo="skip", connectgaps=False)
+    for name, column in [("捐贈池第 95 百分位", "安慰劑差距P95_%"), ("捐贈池第 5 百分位", "安慰劑差距P5_%")]:
         fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series[column]), mode="lines", name=name,
                         line=dict(color=MUTED, width=1.2, dash="dot"), hovertemplate="%{y:.1f}%",
                         showlegend=False, connectgaps=False)
     fig.add_scatter(x=QUARTERS, y=with_gap(series["季度"], series["差距_%"]), mode="lines+markers", name=station,
                     line=dict(color=REAL, width=2.6), marker=dict(size=7), hovertemplate="%{y:.1f}%", connectgaps=False)
     fig.add_hline(y=0, line=dict(color=INK, width=1))
-    # 少數對照格的差距很大，y 軸以 5～95 百分位和這一站為準
+    # 少數捐贈池網格的差距很大，y 軸以 5～95 百分位和這一站為準
     limit = max(series[["差距_%", "安慰劑差距P5_%", "安慰劑差距P95_%"]].abs().max()) * 1.6
     fig.update_yaxes(range=[-limit, limit])
     return fig

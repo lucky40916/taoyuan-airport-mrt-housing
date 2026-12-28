@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from . import did
-from .config import DATA_DIR, METHOD
+from .config import DATA_DIR, MAIN_WALK, METHOD, POOLS
 
 
 @lru_cache(maxsize=None)
@@ -45,9 +45,21 @@ def result(walk, station, pool, method=METHOD):
     return pick("結果總表.csv", walk, station, pool, method).iloc[0]
 
 
-def site_counts(walk=1000):
+def site_counts(walk=MAIN_WALK):
     """12 站的筆數表，以車站為索引。不含 2017Q1。"""
     return table({1000: "13_車站筆數.csv", 1200: "14_車站筆數.csv"}[walk]).set_index("車站")
+
+
+def donor_count(walk=MAIN_WALK):
+    """全桃園可以當對照的網格數。"""
+    results = table(walk_file("結果總表.csv", walk))
+    return int(results.loc[results["捐贈池"] == POOLS[0], "捐贈池格數"].iloc[0])
+
+
+def lowest_p(walk=MAIN_WALK, pool=POOLS[0]):
+    """一種步行距離和捐贈池下，所有車站的最小 p 值（平移版）。"""
+    results = table(walk_file("結果總表.csv", walk))
+    return results.loc[(results["做法"] == METHOD) & (results["捐贈池"] == pool), "p值"].min()
 
 
 # ---------- DiD ----------

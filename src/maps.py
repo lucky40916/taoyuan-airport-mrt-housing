@@ -10,7 +10,7 @@ import numpy as np
 import solara
 
 from . import data
-from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, INK, MAP_CENTER, MUTED, PURPLE,
+from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, INK, MAIN_WALK, MAP_CENTER, MUTED, PURPLE,
                      PURPLE_MID, STATION_NAMES, SYNTHETIC, TREAT)
 
 
@@ -93,9 +93,9 @@ def show_map(layers, height, center=MAP_CENTER, zoom=11, min_zoom=None):
 
 @solara.component
 def OverviewMap(counts, on_station):
-    """總覽頁：12 站、交易筆數和步行 1,000 公尺範圍。點車站就看它的結果。"""
+    """總覽頁：12 站、交易筆數和主分析的步行範圍。點車站就看它的結果。"""
     sites = station_layers(counts=counts)
-    walk = filtered("10_步行範圍.geojson", lambda p: True)
+    walk = filtered(data.walk_file("步行範圍.geojson", MAIN_WALK), lambda p: True)
     area = ipyleaflet.GeoJSON.element(
         data=walk, style={"weight": 1},
         style_callback=lambda f: {"color": PURPLE_MID if f["properties"]["交易足夠"] else "#8a8996", "fillOpacity": 0.3})
