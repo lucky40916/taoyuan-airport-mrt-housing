@@ -300,20 +300,6 @@ def count_note(counts, enough):
     return text + "<br>" + role.get(eda_walk.value, f"這個距離只供探索，沒有拿來分析。主分析用 {MAIN_WALK:,} 公尺，範圍比較用 {CHECK_WALK:,} 公尺。")
 
 
-def mix_note(shares, groups, kind):
-    """組成圖上方的一句重點，和下方的說明。"""
-    table = shares.set_index(["比較組", "時期"])
-    if kind == "屋齡":
-        young = table["未滿3年"]
-        changes = "、".join(f"{group} {young[(group, '通車前')]:.0f}% → {young[(group, '通車後')]:.0f}%" for group in groups)
-        return (f"屋齡未滿 3 年的交易比例：{changes}。",
-                "新屋通常比較貴。「未滿 3 年」包含交易時還沒完工的房子；比例的分母包含屋齡不明的交易。")
-    types = table[list(charts.TYPE_COLORS)].astype(float)
-    most = "、".join(f"{group} {types.loc[(group, '通車前')].idxmax()}（{types.loc[(group, '通車前')].max():.0f}%）" for group in groups)
-    return (f"通車前賣最多的型態：{most}。",
-            "分類依實價登錄：住宅大樓 11 層以上、華廈 10 層以下，都有電梯；公寓 5 樓以下，沒有電梯；套房是 1 房 1 廳 1 衛。")
-
-
 def price_texts():
     """全市單價地圖每一格的提示內容：編號、行政區、兩期單價和筆數。"""
     texts = {}
@@ -382,14 +368,14 @@ def EdaPage():
     shares = data.table("14_屋齡型態組成.csv")
     young = shares.set_index(["比較組", "時期"])["未滿3年"]
     kind = eda_mix.value
-    finding, note = mix_note(shares, groups, kind)
     with solara.Column(classes=["section"], gap="8px"):
-        heading("通車前後賣的房子一樣嗎？", finding)
+        heading("通車前後賣的房子一樣嗎？")
         with solara.ToggleButtonsSingle(value=kind, on_value=eda_mix.set, classes=["choices"]):
             for option in charts.MIX_COLORS:
                 solara.Button(option, value=option, text=True, classes=["choice"])
         solara.FigurePlotly(charts.mix_chart(shares, groups, kind), dependencies=[kind])
-        show_html(f"<p class='hint'>{note}</p>")
+        if kind == "建物型態":
+            show_html("<p class='hint'>分類依實價登錄：住宅大樓 11 層以上、華廈 10 層以下，都有電梯；公寓 5 樓以下，沒有電梯；套房是 1 房 1 廳 1 衛。</p>")
         show_html("<b>其他特徵</b>", ["hint", "next-check"])
         with solara.Div(classes=["wide", "stats"]):
             plain_table([""] + [label for label, _, _ in STATS_ROWS],
