@@ -9,9 +9,9 @@ import solara.lab
 
 from . import charts, data, did, maps
 from .editorial import cover_photo, study_area_map
-from .config import (ANALYZED, ANALYZED_BY_WALK, BACKGROUND, CHECK_WALK, CONCLUSION, CONCLUSION_NOTE, CONTROL, EDA_STATIONS, FULL_NAMES, FULL_TITLE,
-                     GAP_ZONE, INK, MAIN_WALK, MEMBERS, MUTED, POLICY, POOLS, PRICE_COLORS, PURPLE, PURPLE_LIGHT, QUESTION, QUESTION_NOTE,
-                     PURPLE_MID, SITE_NAME, SITE_TOPIC, STATION_NAMES, STATIONS, TITLE, TREAT, WALK_LIMITS, WORK)
+from .config import (ANALYZED, ANALYZED_BY_WALK, BACKGROUND, CHECK_WALK, CONCLUSION, CONCLUSION_NOTE, CONTROL, FULL_NAMES, FULL_TITLE,
+                     GAP_ZONE, INK, MAIN_WALK, MEMBERS, MUTED, POLICY, POOLS, PRICE_COLORS, PURPLE, PURPLE_LIGHT, QUESTION,
+                     PURPLE_MID, SITE_NAME, SITE_TOPIC, STATION_NAMES, STATIONS, TREAT, WALK_LIMITS, WORK)
 
 TAB_NAMES = ["研究介紹", "資料概況", "DiD 檢查", "合成控制法", "結果與解讀", "限制與結論"]
 EDA_TAB, DID_TAB, STATION_TAB, RESULT_TAB, LIMIT_TAB = 1, 2, 3, 4, 5
@@ -19,7 +19,6 @@ EDA_TAB, DID_TAB, STATION_TAB, RESULT_TAB, LIMIT_TAB = 1, 2, 3, 4, 5
 # 使用者的選擇。這些值一改，用到它們的畫面就會更新。
 tab = solara.reactive(0)
 station = solara.reactive("A21")
-eda_station = solara.reactive("A17")
 eda_mix = solara.reactive("屋齡")               # 組成圖要看「屋齡」或「建物型態」
 WALK_OPTIONS = list(range(500, 1501, 100))      # 熱度圖拉桿，和 data/15_ 的距離相同
 eda_walk = solara.reactive(MAIN_WALK)
@@ -55,14 +54,9 @@ CSS = f"""
 .card {{ border: 1px solid #dddbe8; border-radius: 5px; padding: 12px 16px; background: white; }}
 .card .label {{ color: {MUTED}; font-size: 13px; }}
 .card .value {{ font-size: 26px; font-weight: 700; line-height: 1.35; }}
-.price .label {{ color: {MUTED}; font-size: 13px; }}
-.price .value {{ font-size: 24px; font-weight: 700; line-height: 1.35; }}
 .half {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }}
 .warn {{ border: 1px solid #d9b46a; background: #fffaf0; padding: 8px 12px; border-radius: 5px; font-size: 14px; line-height: 1.7; }}
 .verdict {{ font-size: 15px; line-height: 1.75; }}
-.two-line {{ height: 46px !important; min-width: 56px !important; padding: 0 10px !important; }}
-.two-line .v-btn__content {{ display: block; line-height: 1.25; }}
-.two-line small {{ display: block; font-size: 11px; font-weight: 400; color: {MUTED}; }}
 .route-layout {{ display: grid; grid-template-columns: 94px minmax(0, 1fr); gap: 8px; }}
 .route {{ position: relative; display: flex; flex-direction: column; gap: 4px; align-self: start; }}      /* 站距固定，選哪一站路線都一樣長 */
 .route::before {{ content: ""; position: absolute; left: 8px; top: 19px; bottom: 19px; width: 4px; background: {PURPLE_MID}; opacity: .4; }}
@@ -97,9 +91,8 @@ table.plain .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
 .side {{ position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }}
 .steps, .steps > *, .steps .half > * {{ min-width: 0; }}
 .count-slider {{ max-width: 460px; margin-top: 8px; }}
-.price-age {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }}
-.pair {{ display: grid; gap: 12px; }}
-.wide.stats > * {{ min-width: 560px; }}
+.wide.stats > * {{ min-width: 760px; }}
+.wide.violins > * {{ min-width: 860px; }}
 .modebar {{ display: none !important; }}
 .leaflet-div-icon {{ background: transparent !important; border: none !important; }}
 .v-tab, .page .v-btn {{ text-transform: none !important; letter-spacing: 0 !important; }}
@@ -107,7 +100,7 @@ table.plain .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
 @media (max-width: 860px) {{
   .topbar-inner {{ flex-direction: column; align-items: stretch; padding: 10px 14px 0; }}
   .topbar .v-tab {{ padding: 0 12px; }}
-  .half, .side-layout, .price-age {{ grid-template-columns: minmax(0, 1fr); }}
+  .half, .side-layout {{ grid-template-columns: minmax(0, 1fr); }}
   .side {{ position: static; max-height: none; }}
   .route-layout {{ grid-template-columns: minmax(0, 1fr); }}
   .route {{ flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px; }}
@@ -211,10 +204,10 @@ SOURCES = [
     ("桃園市步行路網", "2014–2019 年，每年年底",
      ["DiD：用交易當年年底的路網", "SCM：固定用 2016 年底的路網", "用 Python 套件 OSMnx 2.2.0 取得（Boeing, 2025）"],
      "<a href='https://www.openstreetmap.org/copyright' target='_blank'>© OpenStreetMap contributors</a>"),
-    ("車站與行政區圖資", "A10–A21 共 12 站、13 個行政區",
-     ["機場捷運線位與站點：OpenStreetMap", "臺鐵與高鐵線位：交通部 GIS-T", "行政區界：鄉鎮市區界線（1140318 版）", "高程：2025 年版 20 公尺網格數值地形模型"],
-     "<a href='https://www.openstreetmap.org/copyright' target='_blank'>© OpenStreetMap contributors</a>、交通部、"
-     "<a href='https://data.gov.tw/dataset/7441' target='_blank'>內政部國土測繪中心</a>、內政部地政司"),
+    ("桃園市 POI 資料", "A10–A21 共 12 站、13 個行政區",
+     ["行政區界", "捷運站點"],
+     "<a href='https://www.openstreetmap.org/copyright' target='_blank'>© OpenStreetMap contributors</a>、"
+     "<a href='https://data.gov.tw/dataset/7441' target='_blank'>內政部國土測繪中心</a>"),
 ]
 
 
@@ -223,15 +216,15 @@ def OverviewPage():
     events = data.table("19_事件時間軸.csv")
     show_html(f"<figure class='hero-art'>{cover_photo()}</figure>"
               f"<div class='hero-copy'><div class='hero-tag'>115-1 計量方法選論 / 第四組期末報告</div>"
-              f"<h1>機場捷運通車，<br>有影響周邊房價嗎？</h1>"
-              f"<div class='sub'>{FULL_TITLE}</div><ul class='members'>{member_lines()}</ul></div>"
+              f"<h1>{FULL_TITLE[0]}<br>{FULL_TITLE[1]}<br><span class='title-area'>{FULL_TITLE[2]}</span></h1>"
+              f"<ul class='members'>{member_lines()}</ul></div>"
               f"<span class='photo-credit'>AI 生成情境示意，非實地攝影</span>", ["hero"])
     with solara.Column(classes=["home-body"], gap="20px"):
         with solara.Div(classes=["half", "background-grid"]):
             with solara.Column(classes=["section"], gap="12px"):
                 heading("研究背景與問題")
                 show_html("<ul class='body'>" + "".join(f"<li>{line}</li>" for line in BACKGROUND) + "</ul>")
-                show_html(f"<div class='question-label'>研究問題</div><p>{QUESTION}</p><div class='question-note'>{QUESTION_NOTE}</div>", ["question"])
+                show_html(f"<div class='question-label'>研究問題</div><p>{QUESTION}</p>", ["question"])
                 heading("研究方法")
                 show_html("<ol class='body'>"
                           f"<li><b>DiD 平行趨勢檢查</b>：比較步行 {MAIN_WALK:,} 公尺內與外圍對照區在通車前的住宅單價走勢。</li>"
@@ -307,22 +300,17 @@ def count_note(counts, enough):
     return text + "<br>" + role.get(eda_walk.value, f"這個距離只供探索，沒有拿來分析。主分析用 {MAIN_WALK:,} 公尺，範圍比較用 {CHECK_WALK:,} 公尺。")
 
 
-def price_change(label, before, after):
-    """通車前後的單價中位數，用大字顯示。"""
-    return (f"<div class='price'><div class='label'>{label}</div><div class='value'>{before:.1f} → {after:.1f}</div>"
-            f"<div class='hint'>通車後 {signed(100 * (after / before - 1))}</div></div>")
-
-
-def mix_note(shares, name, kind):
+def mix_note(shares, groups, kind):
     """組成圖上方的一句重點，和下方的說明。"""
     table = shares.set_index(["比較組", "時期"])
     if kind == "屋齡":
         young = table["未滿3年"]
-        return (f"{name} 屋齡未滿 3 年的交易，從 {young[(name, '通車前')]:.0f}% 變成 {young[(name, '通車後')]:.0f}%。",
+        changes = "、".join(f"{group} {young[(group, '通車前')]:.0f}% → {young[(group, '通車後')]:.0f}%" for group in groups)
+        return (f"屋齡未滿 3 年的交易比例：{changes}。",
                 "新屋通常比較貴。「未滿 3 年」包含交易時還沒完工的房子；比例的分母包含屋齡不明的交易。")
     types = table[list(charts.TYPE_COLORS)].astype(float)
-    most = lambda group: f"{types.loc[(group, '通車前')].idxmax()}（{types.loc[(group, '通車前')].max():.0f}%）"
-    return (f"通車前賣最多的型態：{name} 是{most(name)}，捐贈池是{most('捐贈池')}。",
+    most = "、".join(f"{group} {types.loc[(group, '通車前')].idxmax()}（{types.loc[(group, '通車前')].max():.0f}%）" for group in groups)
+    return (f"通車前賣最多的型態：{most}。",
             "分類依實價登錄：住宅大樓 11 層以上、華廈 10 層以下，都有電梯；公寓 5 樓以下，沒有電梯；套房是 1 房 1 廳 1 衛。")
 
 
@@ -357,6 +345,20 @@ def PriceMaps():
 
 
 @solara.component
+def PriceViolins():
+    """4 站和捐贈池，通車前後的單價分布。"""
+    curves, points, summary = data.table("21_單價分布曲線.csv"), data.table("21_單價交易點.csv"), data.table("21_單價分布摘要.csv")
+    top = charts.VIOLIN_TOP
+    beyond = summary.set_index("比較組")[f"超過{top}萬元坪_筆數"]
+    with solara.Column(classes=["section"], gap="8px"):
+        heading("通車前後的單價分布", f"車站周邊是步行 {MAIN_WALK:,} 公尺內。單價是名目價格，通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3，不含 2017Q1。")
+        with solara.Div(classes=["wide", "violins"]):
+            solara.FigurePlotly(charts.price_violin(curves, points, summary), dependencies=[])
+        show_html(f"<p class='hint'>點是每筆交易（捐贈池太多，不畫點）；粗線是中位數，細線是 Q1 和 Q3。寬度<b>不能用來比筆數</b>。超過 {top} 萬元／坪的 {beyond.sum()} 筆沒有畫出，但有列入計算。<br>"
+                  f"<b>捐贈池</b>：不碰到車站步行範圍、交易夠多的 1 公里網格，共 {data.donor_count()} 格。單價沒有扣除房屋差異，<b>前後不同不能直接當成捷運的影響</b>。</p>")
+
+
+@solara.component
 def EdaPage():
     page_intro("01", "資料概況 / DATA", "交易資料概況")
     PriceMaps()
@@ -373,41 +375,29 @@ def EdaPage():
                   + f"<span class='swatch' style='background:{charts.TRANSITION_COLOR}'></span>過渡期，不分析", ["hint"])
         show_html(count_note(counts, enough), ["verdict"])
 
-    name = eda_station.value
+    PriceViolins()
+
+    groups = ANALYZED + ["捐贈池"]
     stats = data.table("14_敘述統計.csv").set_index(["比較組", "時期"])
     shares = data.table("14_屋齡型態組成.csv")
     young = shares.set_index(["比較組", "時期"])["未滿3年"]
-    price = stats["單價中位數_萬元坪"]
-    columns = [(name, "通車前"), (name, "通車後"), ("捐贈池", "通車前"), ("捐贈池", "通車後")]
-    with solara.Column(classes=["section"], gap="14px"):
-        with solara.Row(gap="12px", style={"align-items": "center", "flex-wrap": "wrap"}):
-            show_html("<h2>選一站，比較通車前後</h2>")
-            with solara.ToggleButtonsSingle(value=name, on_value=eda_station.set, classes=["choices"]):
-                for option in EDA_STATIONS:
-                    with solara.Button(value=option, text=True, classes=["choice", "two-line"]):
-                        solara.HTML(tag="div", unsafe_innerHTML=f"{option}<small>{STATION_NAMES[option]}</small>")
-        show_html(f"<p class='hint'>固定用步行 {MAIN_WALK:,} 公尺內的交易，不會隨上面的拉桿改變。通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3，不含 2017Q1。</p>")
-        with solara.Div(classes=["price-age"]):
-            with solara.Column(gap="8px"):
-                heading("單價中位數", "萬元／坪，名目價格。")
-                show_html(price_change(f"{name} 周邊", price[(name, "通車前")], price[(name, "通車後")])
-                          + price_change("捐贈池", price[("捐贈池", "通車前")], price[("捐贈池", "通車後")]), ["pair"])
-                show_html(f"<p class='hint'><b>捐贈池</b>是桃園市內不碰到車站步行範圍、交易夠多的 1 公里網格，共 {data.donor_count()} 格。</p>")
-            with solara.Column(gap="8px"):
-                kind = eda_mix.value
-                finding, note = mix_note(shares, name, kind)
-                heading("通車前後賣的房子一樣嗎？", finding)
-                with solara.ToggleButtonsSingle(value=kind, on_value=eda_mix.set, classes=["choices"]):
-                    for option in charts.MIX_COLORS:
-                        solara.Button(option, value=option, text=True, classes=["choice"])
-                solara.FigurePlotly(charts.mix_chart(shares, name, kind), dependencies=[name, kind])
-                show_html(f"<p class='hint'>{note}</p>")
+    kind = eda_mix.value
+    finding, note = mix_note(shares, groups, kind)
+    with solara.Column(classes=["section"], gap="8px"):
+        heading("通車前後賣的房子一樣嗎？", finding)
+        with solara.ToggleButtonsSingle(value=kind, on_value=eda_mix.set, classes=["choices"]):
+            for option in charts.MIX_COLORS:
+                solara.Button(option, value=option, text=True, classes=["choice"])
+        solara.FigurePlotly(charts.mix_chart(shares, groups, kind), dependencies=[kind])
+        show_html(f"<p class='hint'>{note}</p>")
         show_html("<b>其他特徵</b>", ["hint", "next-check"])
         with solara.Div(classes=["wide", "stats"]):
-            plain_table(["", f"{name} 通車前", f"{name} 通車後", "捐贈池 通車前", "捐贈池 通車後"],
-                        [[label] + [style.format(stats.at[key, field]) for key in columns] for label, field, style in STATS_ROWS],
-                        number_columns=(1, 2, 3, 4))
-        show_html("<p class='hint'>單價還沒有扣除屋況差異。屋齡用年份相減，是約略值。</p>")
+            plain_table([""] + [label for label, _, _ in STATS_ROWS],
+                        [[f"{group} {period}"] + [style.format(stats.at[(group, period), field]) for _, field, style in STATS_ROWS]
+                         for group in groups for period in ("通車前", "通車後")],
+                        number_columns=range(1, len(STATS_ROWS) + 1))
+        show_html(f"<p class='hint'>車站周邊固定用步行 {MAIN_WALK:,} 公尺內的交易，不會隨上面的拉桿改變。通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3，不含 2017Q1。"
+                  "單價還沒有扣除屋況差異。屋齡用年份相減，是約略值。</p>")
 
     with solara.Column(classes=["section", "closing"], gap="10px"):
         heading("比較前要先扣除房屋差異")
@@ -774,16 +764,52 @@ def compare_settings():
     return p_values
 
 
+def effect_table():
+    """主分析各站通車後的實際單價、反事實（合成單價）、差距和 p 值；傳回 4 站的結果列。"""
+    rows, found = [], []
+    for site in ANALYZED:
+        row = data.result(MAIN_WALK, site, POOLS[0])
+        prices = data.pick("逐季單價.csv", MAIN_WALK, site, POOLS[0])
+        after = prices[prices["時期"] == "通車後"]
+        rows.append([FULL_NAMES[site], f"{after['真實單價_萬元坪'].mean():.1f}", f"{after['合成單價_萬元坪'].mean():.1f}",
+                     signed(row["通車後差距_%"]), f"{row['p值']:.2f}", "貼近" if row["提醒"] == "無" else row["提醒"]])
+        found.append(row)
+    plain_table(["車站", "實際單價（萬元／坪）", "反事實：合成單價（萬元／坪）", "差距", "p 值", "通車前貼合"], rows, number_columns=(1, 2, 3, 4))
+    return found
+
+
 @solara.component
 def ResultPage():
     info = data.info()
-    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "整理各站的結果，以及換步行距離、換捐贈池後，結論會不會改變。")
+    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "先看結論，再看效果多大、換設定後結論會不會改變，最後看哪些車站可以分析。")
     cards([
         ("住宅交易", f"{info['住宅交易筆數']:,} 筆", "桃園市，2014 年 7 月至 2019 年 9 月"),
         ("可分析車站", f"{len(ANALYZED)} / {len(STATIONS)} 站", f"步行 {MAIN_WALK:,} 公尺內，每一季都有 {info['每季最少筆數']} 筆以上"),
         ("捐贈池", f"{data.donor_count()} 格", "沒有捷運、每季交易夠多的 1 公里網格"),
         ("比較期間", "10 + 10 季", "通車前 2014Q3–2016Q4，通車後 2017Q2–2019Q3"),
     ])
+    with solara.Column(classes=["section"], gap="10px"):
+        heading("效果多大？")
+        show_html("<p class='body'><b>反事實</b>：如果沒有通車，車站周邊的單價會是多少。這個單價看不到，所以用沒有捷運的網格，依比例混合出「合成單價」來估計。"
+                  "<b>差距就是實際單價比合成單價高或低多少</b>。</p>")
+        with solara.Div(classes=["wide", "stats"]):
+            found = effect_table()
+        gaps, p_main = [row["通車後差距_%"] for row in found], [row["p值"] for row in found]
+        largest = min(found, key=lambda row: row["通車後差距_%"])
+        show_html("<ul class='body'>"
+                  f"<li>4 站的實際單價都比合成單價低（{abs(max(gaps)):.1f}%–{abs(min(gaps)):.1f}%），但 p 值是 {min(p_main):.2f}–{max(p_main):.2f}，"
+                  "均未達 0.05 顯著水準，<b>不能說通車讓單價下跌</b>。</li>"
+                  f"<li>{largest['車站']} 的差距最大，但通車前就平均差 {largest['通車前誤差_%']:.1f}%，合成單價沒貼好，<b>不能把 {signed(largest['通車後差距_%'])} 當成效果</b>。</li></ul>",
+                  ["verdict"])
+        show_html(f"<p class='hint'>步行 {MAIN_WALK:,} 公尺、全桃園捐贈池。單價已扣除房屋差異，是通車後 10 季（2017Q2–2019Q3）的平均；差距是每季差距的平均，和用表中單價直接算會略有不同。"
+                  "「沒貼好」是通車前誤差超過捐贈池一般誤差的 2 倍；「可能湊中」是誤差不到 1%，可能是湊出來的。</p>")
+    with solara.Column(classes=["section"], gap="8px"):
+        heading("換一個設定，結論會變嗎？", "換步行距離、換捐贈池，看差距和 p 值會不會改變。")
+        with solara.Div(classes=["wide"]):
+            p_values = compare_settings()
+        show_html(f"{len(p_values)} 種組合的 p 值是 {min(p_values):.2f}–{max(p_values):.2f}，"
+                  + ("<b>都沒有低於 0.05，結論沒有改變</b>。" if min(p_values) >= 0.05 else "<b>有些低於 0.05，結論會隨設定改變</b>。"), ["verdict"])
+        show_html("<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
     with solara.Div(classes=["half", "overview-grid"]):
         with solara.Column(classes=["section", "map-section"], gap="10px"):
             heading(f"研究車站和步行 {MAIN_WALK:,} 公尺範圍", "紫色是可分析的站，灰色是交易不足的站。<b>點車站看結果。</b>")
@@ -798,39 +824,25 @@ def ResultPage():
                       f"<li><b>{MAIN_WALK:,} 公尺（主分析）</b>：{'、'.join(main)} 共 {len(main)} 站，在分析的 20 季中每季皆有至少 {need} 筆住宅交易。</li>"
                       f"<li><b>{CHECK_WALK:,} 公尺（範圍比較）</b>：{'、'.join(check)} 共 {len(check)} 站達到門檻。A18 最少的一季只有 {least} 筆，放寬到 {MAIN_WALK:,} 公尺後才符合條件。</li>"
                       f"<li><b>安慰劑檢定</b>：使用全桃園捐贈池時，{MAIN_WALK:,} 公尺與 {CHECK_WALK:,} 公尺的最低 p 值分別為 {data.lowest_p(MAIN_WALK):.2f} 與 {data.lowest_p(CHECK_WALK):.2f}，皆出現在 A21 環北站。</li></ul>")
-            heading("DiD 檢查結果與後續分析")
-            show_html("<ul class='body'>"
-                      f"<li>{MAIN_WALK:,} 公尺設定下，聯合檢定未拒絕平行趨勢（{p_text(did_p(MAIN_WALK))}）。這組資料對通車前趨勢有差異的證據不足，平行趨勢仍有不確定性。</li>"
-                      f"<li>結論對距離設定敏感。用相同對照區間，將處理組縮到 {CHECK_WALK:,} 公尺時，檢定結果為 {p_text(did_p(CHECK_WALK))}。因此保留 DiD 作為診斷，並以 SCM 逐站比較實際與合成單價。</li></ul>")
             with solara.Row(gap="10px", style={"flex-wrap": "wrap"}):
                 solara.Button("看各站結果", color="primary", on_click=lambda: tab.set(STATION_TAB))
-                solara.Button("自己調整 DiD 距離", outlined=True, color="primary", on_click=lambda: tab.set(DID_TAB))
-    with solara.Column(classes=["section"], gap="8px"):
-        heading("換一個設定，結論會變嗎？", "差距是實際單價和合成單價的差。合成單價用來估計<b>反事實</b>，也就是「如果沒有通車，單價會是多少」。")
-        with solara.Div(classes=["wide"]):
-            p_values = compare_settings()
-        show_html(f"{len(p_values)} 種組合的 p 值是 {min(p_values):.2f}–{max(p_values):.2f}，"
-                  + ("<b>都沒有低於 0.05，結論沒有改變</b>。" if min(p_values) >= 0.05 else "<b>有些低於 0.05，結論會隨設定改變</b>。"), ["verdict"])
-        show_html("<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
 
 
 # ---------- 第 6 頁：限制與結論 ----------
 
 @solara.component
 def LimitPage():
-    page_intro("05", "限制與結論 / CONCLUSION", "這個結果能說到哪裡？", "先看結論，再看它不能回答什麼。")
+    page_intro("05", "限制與結論 / CONCLUSION", "這個結果能說到哪裡？", "先看結論，再看研究限制。")
     with solara.Column(classes=["section", "closing"], gap="6px"):
         heading("結論")
         show_html(f"<p class='answer'>{CONCLUSION}</p><p class='body'>{CONCLUSION_NOTE}</p>")
     with solara.Column(classes=["section"], gap="8px"):
-        heading("這個結果不能回答什麼")
+        heading("研究限制")
         show_html("<ul class='body'>"
-                  "<li><b>沒找到影響，不等於沒有影響。</b>合成單價大多貼得不夠準，較小的影響看不出來。</li>"
-                  "<li><b>只代表 A17、A18、A19、A21。</b>其他 8 站有些季度交易不足，不能套用這個結論。</li>"
-                  "<li><b>步行距離改過。</b>本組原本以 1,000 公尺為主，看過兩種距離的結果後，改以 1,200 公尺為主，讓 A18 也能分析。兩種距離都沒有找到明顯影響的證據。</li>"
-                  "<li><b>只到 2019 年 9 月。</b>不代表之後或現在的房價。</li>"
-                  "<li><b>只看通車，不看宣布和施工。</b>房價若在通車前就先反應，這裡可能低估影響。</li>"
-                  "<li><b>不能用來估計單一房屋的價格</b>，也不是投資建議。</li></ul>")
+                  "<li><b>其他因素</b>：高鐵、重劃區與機場周邊開發可能同時影響房價，難以和機捷的影響分開。</li>"
+                  "<li><b>預期效果</b>：只比較通車前後，沒有分析宣布與施工階段。房價若提早反應，可能低估影響。</li>"
+                  "<li><b>車站範圍</b>：只代表 A17、A18、A19、A21，其他 8 站交易不足，不能套用這個結論。</li>"
+                  "<li><b>資料期間</b>：只到 2019 年 9 月，不代表之後或現在的房價。</li></ul>")
     with solara.Column(classes=["section"], gap="8px"):
         heading("資料來源")
         show_html("<ul class='body'>"

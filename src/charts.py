@@ -1,5 +1,6 @@
 """所有 plotly 圖表。每個函式回傳一張圖，不碰介面狀態。"""
 
+import numpy as np
 import plotly.graph_objects as go
 
 from .config import CONTROL, FULL_NAMES, GRID, INK, MUTED, POLICY, PURPLE, PURPLE_MID, REAL, SYNTHETIC, TREAT
@@ -130,23 +131,78 @@ def count_heatmap(counts, enough):
     return fig
 
 
-def mix_chart(shares, station, kind):
-    """一站和捐贈池，通車前後的組成。kind 是「屋齡」或「建物型態」。"""
-    fig = base_figure("", height=300, quarters=False)
+def mix_chart(shares, groups, kind):
+    """各組通車前後的組成，每組兩條。kind 是「屋齡」或「建物型態」。"""
+    fig = base_figure("", height=480, quarters=False)
     data = shares.set_index(["比較組", "時期"])
-    rows = [(station, "通車前"), (station, "通車後"), ("捐贈池", "通車前"), ("捐贈池", "通車後")]
+    rows = [(group, period) for group in groups for period in ("通車前", "通車後")]
     labels = [f"{group} {period}" for group, period in rows]
+    places = [i + (i // 2) * 0.5 for i in range(len(rows))]          # 每組之間多空半格，看得出哪兩條是同一組
     for name, color in MIX_COLORS[kind].items():
         values = [float(data.at[row, name]) for row in rows]
-        fig.add_bar(x=values, y=labels, orientation="h", name=name, width=0.62,
+        fig.add_bar(x=values, y=places, customdata=labels, orientation="h", name=name, width=0.76,
                     marker=dict(color=color, line=dict(color="white", width=2)),
                     text=[f"{v:.0f}%" if v >= 8 else "" for v in values], textposition="inside", insidetextanchor="middle",
                     textangle=0, textfont=dict(color="white" if name in WHITE_TEXT else INK),
-                    hovertemplate="%{y}｜" + name + " %{x:.1f}%<extra></extra>")
+                    hovertemplate="%{customdata}｜" + name + " %{x:.1f}%<extra></extra>")
     fig.update_layout(barmode="stack", hovermode="closest", margin=dict(l=96, r=14, t=44, b=44),
                       legend=dict(traceorder="normal"))
     fig.update_xaxes(title="占交易筆數（%）", range=[0, 100.5])
-    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.update_yaxes(range=[places[-1] + 0.6, -0.6], tickvals=places, ticktext=labels, showgrid=False)
+    return fig
+
+
+# 單價分布的顏色：(通車前, 通車後)。車站用網站的紫色，捐贈池用灰色
+VIOLIN_COLORS = {"車站周邊": ("#a49de3", PURPLE_MID), "捐贈池": ("#c9c8d1", "#85838f")}
+VIOLIN_TOP = 50                   # 縱軸只畫到 50 萬元／坪，和 data/21_ 的曲線相同
+
+
+def faded(color, opacity):
+    """把 #rrggbb 變成半透明的顏色。"""
+    red, green, blue = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red},{green},{blue},{opacity})"
+
+
+def price_violin(curves, points, summary):
+    """4 站和捐贈池的單價分布。每組一個小提琴，左半是通車前，右半是通車後；4 站再畫出每筆交易的點。"""
+    fig = base_figure("單價（萬元／坪）", height=500, quarters=False)
+    groups = list(dict.fromkeys(summary["比較組"]))
+    numbers = summary.set_index(["比較組", "時期"])
+    size = 0.46                                             # 半邊最寬是多少（兩組之間的距離是 1）
+    for i, group in enumerate(groups):
+        colors = VIOLIN_COLORS["捐贈池" if group == "捐贈池" else "車站周邊"]
+        for period, side, color in (("通車前", -1, colors[0]), ("通車後", 1, colors[1])):
+            row = numbers.loc[(group, period)]
+            curve = curves[(curves["比較組"] == group) & (curves["時期"] == period)]
+            dots = points[(points["比較組"] == group) & (points["時期"] == period) & (points["單價_萬元坪"] <= VIOLIN_TOP)]
+            price, edge = curve["單價_萬元坪"].to_numpy(), i + side * curve["相對寬度"].to_numpy() * size
+            middle, low, high = row["單價中位數_萬元坪"], row["單價Q1_萬元坪"], row["單價Q3_萬元坪"]
+            note = f"{row['筆數']:,.0f} 筆<br>中位數 {middle:.1f}<br>中間一半的交易：{low:.1f}–{high:.1f}"
+            fig.add_scatter(x=[i, *edge, i, i], y=[price[0], *price, price[-1], price[0]], mode="lines", fill="toself",
+                            fillcolor=faded(color, 0.45), line=dict(color="#26243a", width=1), hoveron="fills", showlegend=False,
+                            hoverinfo="text" if dots.empty else "skip", text=f"<b>{group} {period}</b><br>全部 {note}")
+            if not dots.empty:
+                fig.add_scatter(x=i + side * dots["左右位置"].abs().to_numpy() * size, y=dots["單價_萬元坪"], mode="markers", showlegend=False,
+                                marker=dict(color=color, size=3.2, opacity=0.55),
+                                hovertemplate=f"<b>{group} {period}</b><br>這一筆 %{{y:.1f}} 萬元／坪<br>全部 {note}<extra></extra>")
+            # 三條短線：粗的是中位數，細的是 Q1 和 Q3。底下墊白邊，才不會被點蓋住
+            ends = dict(x0=i + side * 0.03, x1=i + side * 0.12)
+            for level, width in ((low, 1.4), (high, 1.4), (middle, 3.5)):
+                fig.add_shape(type="line", y0=level, y1=level, line=dict(color="white", width=width + 2), **ends)
+                fig.add_shape(type="line", y0=level, y1=level, line=dict(color="black", width=width), **ends)
+            # 中位數寫在粗線旁邊，淡白底讓數字不會和點混在一起
+            fig.add_annotation(x=i + side * 0.135, y=middle, xanchor="left" if side > 0 else "right", yanchor="middle", showarrow=False,
+                               text=f"<b>{middle:.1f}</b>", font=dict(size=13, color="black"), bgcolor="rgba(255,255,255,0.8)", borderpad=1)
+            fig.add_annotation(x=i + side * 0.22, y=0, yref="paper", yanchor="top", yshift=-6, showarrow=False,
+                               text=f"{period}<br>n = {row['筆數']:,.0f}", font=dict(size=12, color="black"))
+        fig.add_annotation(x=i, y=0, yref="paper", yanchor="top", yshift=-46, showarrow=False,
+                           text=f"<b>{FULL_NAMES.get(group, group)}</b>", font=dict(size=14, color="black"))
+    fig.update_layout(hovermode="closest", margin=dict(l=64, r=10, t=12, b=78),
+                      hoverlabel=dict(bgcolor="white", bordercolor=LIGHT_GRAY, font=dict(family=FONT, size=13, color=INK)))
+    frame = dict(zeroline=False, showline=True, mirror=True, linecolor="black", linewidth=1.2)      # 四邊都有框線
+    fig.update_xaxes(range=[-0.55, len(groups) - 0.45], showticklabels=False, showgrid=False, ticks="", **frame)
+    fig.update_yaxes(range=[0, VIOLIN_TOP], tickvals=list(range(0, VIOLIN_TOP + 1, 10)), ticks="outside", tickcolor="black", ticklen=5,
+                     tickfont=dict(size=12, color="black"), title_font=dict(size=14, color="black"), **frame)
     return fig
 
 

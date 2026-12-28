@@ -76,7 +76,6 @@
 .route .stop small { line-height: 1.15; font-size: 11px; }
 .page .v-btn:not(.stop) { border-radius: 2px; text-transform: none !important; font-weight: 650; box-shadow: none !important; min-height: 38px; letter-spacing: .01em !important; }
 .page .v-btn.v-btn--active { color: var(--site-violet) !important; background:#eae7f9; }
-.page .two-line { height: 48px !important; }
 /* 選項按鈕：沒選到是淺灰框，選到是淡紫底 */
 .page .choices { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 6px; height: auto !important; background: transparent !important; }
 .page .v-btn.choice { border: 1px solid #d0cedb !important; background: white; }
@@ -87,9 +86,6 @@
 .warn { background: #fcf5e7; color: #5c4420; border: 1px solid #e3cb9a; border-left: 3px solid #b28c45; border-radius: 0; padding: 10px 12px; }
 /* 小提示：左邊一條線加淡底色。判讀用淡紫，警告用黃色 */
 .verdict { border-left: 3px solid #a9a3d6; padding: 8px 12px; background: #f7f6fd; line-height: 1.7; }
-.price { border-block-end: 1px solid #d5d3df; padding: 10px 0 16px; }
-.price .label { color: #5c5969; font-weight: 650; }
-.price .value { font-size: 34px; font-weight: 780; color:#353b5c; letter-spacing:-.05em; }
 .closing { background: #f1effb; border: 0; border-left: 3px solid var(--site-violet); }
 .closing .v-sheet { background: transparent !important; }      /* 按鈕那一列不要有白底 */
 .plain th { background:#eeedfd !important; color:#3b3557; }
@@ -124,7 +120,7 @@
   .card:nth-child(even) {border-right:0;}
   .card:nth-child(n+3) {border-bottom:0;}
   .card .value {font-size:31px;}
-  .overview-grid,.side-layout,.data-grid,.half,.price-age {grid-template-columns:minmax(0,1fr);}
+  .overview-grid,.side-layout,.data-grid,.half {grid-template-columns:minmax(0,1fr);}
   .section {padding:16px 13px;}
   .page h2 {font-size:19px;}
   .side {position:static;max-height:none;}
@@ -170,7 +166,8 @@
 .page-0 .hero::after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,16,22,.77) 0%,rgba(13,16,22,.55) 36%,rgba(17,19,22,.13) 67%,rgba(17,19,22,0) 100%);z-index:-1;}
 .page-0 .hero-copy {min-width:0;max-width:720px;position:relative;z-index:1;}
 .page-0 .hero-tag {color:#eee5fa;font-size:11px;letter-spacing:.15em;margin:0 0 13px;}
-.page-0 .hero h1 {color:white;font-family:"Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif;font-size:clamp(40px,4.15vw,66px);font-weight:800;line-height:1.18;letter-spacing:.035em;margin:0 0 19px;text-shadow:0 2px 12px rgba(0,0,0,.28);}
+.page-0 .hero h1 {color:white;font-family:"Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif;font-size:clamp(36px,3.5vw,56px);font-weight:800;line-height:1.28;letter-spacing:.035em;margin:0 0 19px;text-shadow:0 2px 12px rgba(0,0,0,.28);}
+.page-0 .title-area {font-size:.68em;}
 .page-0 .hero .sub {color:#fff;font-size:clamp(14px,1.55vw,21px);font-weight:650;letter-spacing:.03em;border-left:5px solid #c7a8ff;padding-left:13px;line-height:1.5;}
 .page-0 .hero .sub span {font-weight:400;opacity:.75;}
 .photo-credit {position:absolute;right:18px;bottom:13px;color:#fff;font-size:10px;line-height:1.4;background:rgba(10,12,16,.58);padding:5px 8px;border-radius:3px;}
@@ -203,7 +200,7 @@
 @media(max-width:860px) {
   .page.page-0 {padding:0 0 35px!important;}
   .page-0 .hero {min-height:315px;padding:24px 20px 43px;gap:0;}
-  .page-0 .hero h1 {font-size:clamp(30px,7vw,49px);line-height:1.24;letter-spacing:.025em;}
+  .page-0 .hero h1 {font-size:clamp(26px,6vw,42px);line-height:1.24;letter-spacing:.025em;}
   .page-0 .hero::after {background:linear-gradient(90deg,rgba(13,16,22,.76),rgba(13,16,22,.45) 68%,rgba(13,16,22,.22));}
   .page-0 .cover-photo {object-position:62% 50%;}
   .page-0 .hero .sub {font-size:14px;}
@@ -221,7 +218,7 @@
   .overview-grid {grid-template-columns:minmax(0,1fr);}
 }
 @media(max-width:360px) {
-  .page-0 .hero h1 {font-size:29px;}
+  .page-0 .hero h1 {font-size:26px;}
   .findings-band .stat-icon {display:none}
 }
 
