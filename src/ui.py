@@ -2,16 +2,18 @@
 
 import base64
 import html
+from collections import Counter
 from pathlib import Path
 
 import solara
 import solara.lab
 
 from . import charts, data, did, maps
+from .charts import signed
 from .editorial import cover_photo, study_area_map
-from .config import (ANALYZED, ANALYZED_BY_WALK, BACKGROUND, CHECK_WALK, CONCLUSION, CONCLUSION_NOTE, CONTROL, FULL_NAMES, FULL_TITLE,
-                     GAP_ZONE, INK, MAIN_WALK, MEMBERS, MUTED, POLICY, POOLS, PRICE_COLORS, PURPLE, PURPLE_LIGHT, QUESTION,
-                     PURPLE_MID, SITE_NAME, SITE_TOPIC, STATION_NAMES, STATIONS, TREAT, WALK_LIMITS, WORK)
+from .config import (ANALYZED, ANALYZED_BY_WALK, BACKGROUND, CHECK_WALK, CONCLUSION, CONCLUSION_NOTE, CONTROL, DONOR_COLOR, FULL_NAMES, FULL_TITLE,
+                     GAP_ZONE, INK, MAIN_WALK, MEMBERS, METHOD, MUTED, POLICY, POOLS, PRICE_COLORS, PURPLE, PURPLE_LIGHT, QUESTION,
+                     PURPLE_MID, REAL, SITE_NAME, SITE_TOPIC, STATION_NAMES, STATIONS, TREAT, WALK_LIMITS, WORK)
 
 TAB_NAMES = ["研究介紹", "資料概況", "DiD 檢查", "合成控制法", "結果與解讀", "限制與結論"]
 EDA_TAB, DID_TAB, STATION_TAB, RESULT_TAB, LIMIT_TAB = 1, 2, 3, 4, 5
@@ -154,11 +156,6 @@ def plain_table(headers, rows, number_columns=()):
 def error_text(value):
     """通車前誤差；很小時不寫成 0.0%，免得以為完全相同。"""
     return "< 0.1%" if value < 0.05 else f"{value:.1f}%"
-
-
-def signed(value):
-    """加上正負號；四捨五入後是 0 就不加。"""
-    return "0.0%" if abs(value) < 0.05 else f"{value:+.1f}%".replace("-", "−")
 
 
 def choose(new_station=None, new_pool=None, new_walk=None):
@@ -388,6 +385,40 @@ def EdaPage():
 
 # ---------- 第 4 頁：合成控制法 ----------
 
+def pool_texts():
+    """捐贈池範圍圖每一格的提示內容：編號、行政區和筆數。"""
+    texts = {}
+    for info in pool_cells():
+        texts["pool-" + info["範圍編號"]] = [f"{info['範圍編號']}｜{info['行政區']}", f"2014Q3–2019Q3 共 {info['總筆數']:,.0f} 筆住宅交易"]
+    return texts
+
+
+def pool_cells():
+    """捐贈池每一格的屬性。"""
+    features = data.layer(data.walk_file("網格.geojson", MAIN_WALK))["features"]
+    return [f["properties"] for f in features if f["properties"]["類型"] == "捐贈池"]
+
+
+@solara.component
+def PoolSection():
+    """捐贈池在哪裡、怎麼選出來的。"""
+    towns = Counter(info["行政區"] for info in pool_cells()).most_common(4)
+    with solara.Column(classes=["section"], gap="8px"):
+        heading("捐贈池在哪裡？", f"固定顯示主分析的設定（步行 {MAIN_WALK:,} 公尺、全桃園），不會隨下面的選項改變。")
+        with solara.Div(classes=["pool-layout"]):
+            with solara.Column(gap="8px"):
+                maps.PoolMap()
+                CellTips(texts=solara.use_memo(pool_texts, []))
+                show_html(swatch(DONOR_COLOR, f"捐贈池 {data.donor_count()} 格", True) + swatch(REAL, f"可分析 {len(ANALYZED)} 站的步行 {MAIN_WALK:,} 公尺範圍")
+                          + swatch("#aaa8b0", "靠近車站，排除"), ["hint"])
+            with solara.Column(gap="8px"):
+                show_html("<b>怎麼選出來的</b><ol class='body'>"
+                          "<li>把全桃園切成 1 公里網格。</li>"
+                          f"<li>排除碰到 A10–A21 步行 {MAIN_WALK:,} 公尺範圍，或太靠近 A7–A9 的網格。</li>"
+                          f"<li>只留每一季都有 {data.info()['每季最少筆數']} 筆以上住宅交易的網格（不看 2017Q1），共 <b>{data.donor_count()} 格</b>。</li></ol>")
+                show_html("最多的是" + "、".join(f"{town} {number} 格" for town, number in towns) + "。", ["verdict"])
+
+
 @solara.component
 def StationLine():
     """直式路線圖：由北到南 12 站，點站名就切換。灰色是交易不足的站。"""
@@ -489,7 +520,7 @@ def RobustTable():
 
 
 def compare_walks():
-    """同一種捐贈池下，兩種步行距離的結果並排。"""
+    """同一種捐贈池下，兩種步行距離的結果並排。標題分兩層：上層是步行距離，下層是欄位。"""
     rows = []
     for site in ANALYZED:
         line = [site]
@@ -501,8 +532,15 @@ def compare_walks():
             else:
                 line += [f"{data.site_counts(walk).at[site, '合計_不含2017Q1']:,}", "—", "—", "—"]
         rows.append(line)
-    plain_table(["車站"] + [f"{walk:,} 公尺 {name}" for walk in WALK_LIMITS for name in ["筆數", "通車前誤差", "通車後差距", "p 值"]],
-                rows, number_columns=range(1, 9))
+    names = ["筆數", "通車前誤差", "通車後差距", "p 值"]
+    uses = {MAIN_WALK: "主分析", CHECK_WALK: "範圍比較"}
+    gap = "<td class='gap'></td>"                                          # 兩組之間留白，不畫直線
+    widths = "<col style='width:52px'>" + "<col class='gap'>".join(["<col style='width:9%'><col><col><col style='width:8%'>"] * 2)
+    top = gap.join(f"<th class='group' colspan='{len(names)}'>步行 {walk:,} 公尺（{uses[walk]}）</th>" for walk in WALK_LIMITS)
+    second = gap.join("".join(f"<th>{name}</th>" for name in names) for _ in WALK_LIMITS)
+    cells = lambda values: "".join(f"<td>{html.escape(value)}</td>" for value in values)
+    body = "".join(f"<tr><td class='site'>{line[0]}</td>{cells(line[1:5])}{gap}{cells(line[5:])}</tr>" for line in rows)
+    show_html(f"<table class='plain walks'><colgroup>{widths}</colgroup><tr><th class='site' rowspan='2'>車站</th>{top}</tr><tr>{second}</tr>{body}</table>")
 
 
 @solara.component
@@ -511,6 +549,7 @@ def StationPage():
     usable = ANALYZED_BY_WALK[walk]
     can_use = station.value in usable
     page_intro("03", "合成控制法 / SYNTHETIC CONTROL", "各站的單價，通車後變了嗎？", "用沒有捷運的 1 公里網格，混合出一個<b>「沒有通車的車站周邊」</b>，再和實際單價比較。")
+    PoolSection()
     with solara.Div(classes=["side-layout"]):
         with solara.Column(classes=["section", "side"], gap="6px"):
             heading("選一站", "灰色的站交易不足")
@@ -573,8 +612,8 @@ def StationResult():
             show_html(f"<p class='hint'>沒有平移的 {len(original)} 種組合，p 值是 {low:.2f}–{high:.2f}，結論相同；"
                       f"其中 A21 的差距在全桃園、10 公里內分別是 {shown}。"
                       "「沒貼好」指誤差超過捐贈池網格一般誤差的 2 倍，這個門檻是本組自訂的。</p>")
-            show_html(f"<b>換步行距離</b>（捐贈池：{pool.value}）<br>{MAIN_WALK:,} 公尺是主分析，{CHECK_WALK:,} 公尺是範圍比較。筆數不含 2017Q1；「—」是交易不足，不能分析。", ["hint", "next-check"])
-            with solara.Div(classes=["wide"]):
+            show_html(f"<b>換步行距離</b>（捐贈池：{pool.value}）<br>筆數不含 2017Q1；「—」是交易不足，不能分析。", ["hint", "next-check"])
+            with solara.Div(classes=["wide", "walks-wide"]):
                 compare_walks()
             show_html("<p class='hint'>1,200 公尺是依筆數選的：在試過的距離裡，它是 A18 每季都滿 5 筆的最短距離。"
                       "本組原本以 1,000 公尺為主，<b>看過兩種距離的結果後，才決定改以 1,200 公尺為主</b>。"
@@ -724,23 +763,15 @@ def DidPage():
 
 # ---------- 第 5 頁：結果與解讀 ----------
 
-def compare_settings():
-    """4 站 × 兩種步行距離：全桃園捐贈池的差距與 p 值，以及 3 種捐贈池的 p 值範圍。"""
-    rows, p_values = [], []
-    for site in ANALYZED:
-        line = [FULL_NAMES[site]]
-        for walk in WALK_LIMITS:
-            if site not in ANALYZED_BY_WALK[walk]:
-                line += ["—", "—", "—"]
-                continue
-            found = [data.result(walk, site, name) for name in POOLS]
-            p_site = [row["p值"] for row in found]
-            p_values += p_site
-            line += [signed(found[0]["通車後差距_%"]), f"{found[0]['p值']:.2f}", f"{min(p_site):.2f}–{max(p_site):.2f}"]
-        rows.append(line)
-    plain_table(["車站"] + [f"{walk:,} 公尺 {name}" for walk in WALK_LIMITS for name in ["通車後差距", "p 值", "3 種捐贈池的 p 值"]],
-                rows, number_columns=range(1, 7))
-    return p_values
+def all_settings():
+    """2 種步行距離、3 種捐贈池的結果：(步行距離, 車站, 捐贈池, 差距, p值)。交易不足的站沒有結果。"""
+    found = []
+    for walk in WALK_LIMITS:
+        for site in ANALYZED_BY_WALK[walk]:
+            for name in POOLS:
+                row = data.result(walk, site, name)
+                found.append((walk, site, name, row["通車後差距_%"], row["p值"]))
+    return found
 
 
 def effect_table():
@@ -757,10 +788,87 @@ def effect_table():
     return found
 
 
+def check_table(name):
+    """13 號筆記本的檢驗結果，只取主分析的步行距離和平移做法。"""
+    table = data.table(name)
+    return table[(table["步行距離_公尺"] == MAIN_WALK) & (table["做法"] == METHOD)]
+
+
+def result_checks():
+    """把原有的三項檢驗整理成逐站資料，缺少的組合留空。"""
+    info = data.info()
+    before, after = info["通車前季度"], info["通車後季度"]
+    counts = data.site_counts(CHECK_WALK)
+    drop = check_table("13_表1_拿掉最大網格.csv").set_index("車站")
+    fake = check_table("13_表3_回溯安慰劑.csv")
+    quarters = []
+    for name, group in fake.groupby("假通車", sort=True):
+        first = group.iloc[0]
+        fit, test = int(first["配對季數"]), int(first["檢查季數"])
+        quarters.append(dict(name=name, fit=f"{before[0]}–{before[fit - 1]}", nFit=fit,
+                             test=f"{name}–{before[-1]}", nTest=test))
+
+    settings = {(site, pool_name, walk): dict(gap=float(gap), p=float(p))
+                for walk, site, pool_name, gap, p in all_settings()}
+    p_values = [v["p"] for v in settings.values()]
+    sites = []
+    for site in ANALYZED:
+        pairs = [[settings.get((site, name, walk)) for walk in WALK_LIMITS] for name in POOLS]
+        least = int(counts.at[site, "最少一季"])
+        row = drop.loc[site]
+        removal = dict(grid=row["最大網格"], weight=float(row["最大比例_%"]),
+                       gap=float(row["拿掉後差距_%"]), p=float(row["拿掉後p值"]),
+                       low=float(row["輪流拿掉_最低_%"]), high=float(row["輪流拿掉_最高_%"]))
+        gaps = fake.loc[fake["車站"] == site].set_index("假通車")["假通車後差距_%"].to_dict()
+        sites.append(dict(id=site, name=STATION_NAMES[site], pairs=pairs, least=least,
+                          main=settings[site, POOLS[0], MAIN_WALK], drop=removal, fake=gaps))
+
+    n_sig = sum(p < 0.05 for p in p_values)
+    negative = sum(s["drop"]["high"] < 0 for s in sites)
+    return dict(
+        sites=sites, walks=[f"{walk:,} 公尺" for walk in WALK_LIMITS], pools=POOLS, nBefore=len(before),
+        period=f"{before[0]}–{after[-1]}（排除 {info['過渡季度_不分析']}）", after=f"{after[0]}–{after[-1]}",
+        quarters=quarters, preEnd=before[-1], donors=data.donor_count(), minimum=info["每季最少筆數"],
+        settingSummary=f"{len(settings)} 種組合皆未達顯著" if not n_sig else f"{n_sig} 種組合達顯著水準",
+        dropSummary=f"{negative} 站的差距始終為負",
+    )
+
+
+@solara.component_vue("result_checks.vue")
+def ResultChecks(checks):
+    """切換設定比較、逐格移除和假裝提早通車，並列每個車站的圖與數值。"""
+
+
+@solara.component
+def Parameters():
+    """研究用了哪些設定、怎麼選的。"""
+    grid = data.table("11_DiD全部組合.csv")
+    grid = grid[(grid["路網"] == did.NETWORK) & grid["p值"].notna()]
+    rejected, need = (grid["p值"] < 0.05).sum(), data.info()["每季最少筆數"]
+    main, check = [len(ANALYZED_BY_WALK[walk]) for walk in (MAIN_WALK, CHECK_WALK)]
+    treat, start, end = DID_DEFAULT
+    rows = [
+        ("研究期間", "2014 Q3–2019 Q3", "通車前後各取 10 季，期間等長，只能觀察開通後兩年半。"),
+        ("事件界線", "排除 2017 Q1", "3 月通車，同一季包含通車前與通車後的交易。"),
+        ("筆數門檻", f"每季至少 {need} 筆", "本組設定，減少單筆交易左右季度單價的情形。門檻越高，能納入的車站和網格越少。"),
+        ("步行範圍", f"主分析 {MAIN_WALK:,} 公尺<br>範圍比較 {CHECK_WALK:,} 公尺", f"本組原本以 {CHECK_WALK:,} 公尺為主，看過兩種距離的結果後，才決定改以 {MAIN_WALK:,} 公尺為主。"
+         f"{MAIN_WALK:,} 公尺涵蓋 {main} 站，{CHECK_WALK:,} 公尺涵蓋 {check} 站。"),
+        ("步行路網", "合成控制法固定 2016 年底", "通車前後沿用相同的範圍。DiD 另用交易當年年底的路網檢查趨勢。"),
+        ("捐贈池網格", "1 × 1 公里", "在空間細緻度與每季筆數之間取捨。排除與站區相交或太靠近 A7–A9 的網格。"),
+        ("捐贈池", "、".join(POOLS), "全市提供較多候選格。另以車站到網格中心的直線距離縮小範圍，檢查結果對附近網格的依賴程度。"),
+        ("DiD 距離", f"處理組 {treat:,} 公尺內<br>對照組 {start:,}–{end:,} 公尺",
+         f"本組設定。{len(grid)} 種距離組合有 {rejected} 種（{100 * rejected / len(grid):.0f}%）拒絕平行趨勢，所以不用 DiD 下結論。"),
+    ]
+    body = "".join(f"<tr><td><b>{name}</b></td><td class='setting'>{setting}</td><td>{why}</td></tr>" for name, setting, why in rows)
+    with solara.Column(classes=["section"], gap="8px"):
+        heading("研究參數與選擇依據")
+        show_html(f"<table class='plain parameters'><tr><th>參數</th><th>採用設定</th><th>選擇考量與限制</th></tr>{body}</table>")
+
+
 @solara.component
 def ResultPage():
     info = data.info()
-    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "先看用了哪些資料，再看效果多大，最後看換設定後結論會不會改變。")
+    page_intro("04", "結果與解讀 / RESULTS", "通車有沒有影響單價？", "先看用了哪些資料，再看效果多大，最後看結論穩不穩定、合成單價可不可靠。")
     cards([
         ("住宅交易", f"{info['住宅交易筆數']:,} 筆", "桃園市，2014 年 7 月至 2019 年 9 月"),
         ("可分析車站", f"{len(ANALYZED)} / {len(STATIONS)} 站", f"步行 {MAIN_WALK:,} 公尺內，每一季都有 {info['每季最少筆數']} 筆以上"),
@@ -782,16 +890,10 @@ def ResultPage():
                   ["verdict"])
         show_html(f"<p class='hint'>步行 {MAIN_WALK:,} 公尺、全桃園捐贈池。單價已扣除房屋差異，是通車後 10 季（2017Q2–2019Q3）的平均；差距是每季差距的平均，和用表中單價直接算會略有不同。"
                   "「沒貼好」是通車前誤差超過捐贈池一般誤差的 2 倍；「可能湊中」是誤差不到 1%，可能是湊出來的。</p>")
-    with solara.Column(classes=["section"], gap="8px"):
-        heading("換一個設定，結論會變嗎？", "換步行距離、換捐贈池，看差距和 p 值會不會改變。")
-        with solara.Div(classes=["wide"]):
-            p_values = compare_settings()
-        show_html(f"{len(p_values)} 種組合的 p 值是 {min(p_values):.2f}–{max(p_values):.2f}，"
-                  + ("<b>都沒有低於 0.05，結論沒有改變</b>。" if min(p_values) >= 0.05 else "<b>有些低於 0.05，結論會隨設定改變</b>。"), ["verdict"])
-        least = data.site_counts(CHECK_WALK).at["A18", "最少一季"]
-        show_html(f"<p class='hint'>差距和 p 值用全桃園捐贈池；另外兩種是 10 公里內和 8 公里內。「—」是交易不足，不能分析：A18 在 {CHECK_WALK:,} 公尺內，最少的一季只有 {least} 筆，未達 {info['每季最少筆數']} 筆。這些組合用到的交易大量重疊，不是互相獨立的證據。</p>")
-        with solara.Row():
-            solara.Button("看限制與結論", color="primary", on_click=lambda: tab.set(LIMIT_TAB))
+    ResultChecks(checks=result_checks())
+    Parameters()
+    with solara.Row():
+        solara.Button("看限制與結論", color="primary", on_click=lambda: tab.set(LIMIT_TAB))
 
 
 # ---------- 第 6 頁：限制與結論 ----------
@@ -808,7 +910,8 @@ def LimitPage():
                   "<li><b>其他因素</b>：高鐵、重劃區與機場周邊開發可能同時影響房價，難以和機捷的影響分開。</li>"
                   "<li><b>預期效果</b>：只比較通車前後，沒有分析宣布與施工階段。房價若提早反應，可能低估影響。</li>"
                   "<li><b>車站範圍</b>：只代表 A17、A18、A19、A21，其他 8 站交易不足，不能套用這個結論。</li>"
-                  "<li><b>資料期間</b>：只到 2019 年 9 月，不代表之後或現在的房價。</li></ul>")
+                  "<li><b>資料期間</b>：只到 2019 年 9 月，不代表之後或現在的房價。</li>"
+                  "<li><b>歷史路網</b>：步行範圍是用 OpenStreetMap 各年的路網算出來的。路網逐年增加，可能是真的開了新路，也可能是後來才補畫，目前無法區分，所以步行範圍可能有誤差。</li></ul>")
     with solara.Column(classes=["section"], gap="8px"):
         heading("參考資料")
         show_html("<ul class='body'>"

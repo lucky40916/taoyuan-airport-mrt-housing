@@ -3,7 +3,7 @@
 import numpy as np
 import plotly.graph_objects as go
 
-from .config import CONTROL, FULL_NAMES, GRID, INK, MUTED, POLICY, PURPLE, PURPLE_MID, REAL, SYNTHETIC, TREAT
+from .config import CONTROL, DONOR_COLOR, FULL_NAMES, GRID, INK, MUTED, POLICY, PURPLE, PURPLE_MID, REAL, SYNTHETIC, TREAT
 from .did import EVENT_QUARTERS, PRE_QUARTERS, QUARTERS, REFERENCE, TRANSITION
 
 FONT = "Noto Sans TC, Microsoft JhengHei, PingFang TC, sans-serif"
@@ -28,6 +28,11 @@ def base_figure(y_title, height=360, quarters=True):
         fig.add_annotation(x=middle, y=1, yref="paper", yanchor="top", text="通車", showarrow=False,
                            font=dict(size=11, color=MUTED))
     return fig
+
+
+def signed(value):
+    """加上正負號；四捨五入後是 0 就不加。"""
+    return "0.0%" if abs(value) < 0.05 else f"{value:+.1f}%".replace("-", "−")
 
 
 def with_gap(quarters, values):
@@ -152,8 +157,8 @@ def mix_chart(shares, groups, kind):
     return fig
 
 
-# 單價分布的顏色：(通車前, 通車後)。車站用網站的紫色，捐贈池用灰色
-VIOLIN_COLORS = {"車站周邊": ("#a49de3", PURPLE_MID), "捐贈池": ("#c9c8d1", "#85838f")}
+# 單價分布的顏色：(通車前, 通車後)。車站用網站的紫色，捐贈池用和範圍圖相同的藍色
+VIOLIN_COLORS = {"車站周邊": ("#a49de3", PURPLE_MID), "捐贈池": ("#9dc0e4", DONOR_COLOR)}
 VIOLIN_TOP = 50                   # 縱軸只畫到 50 萬元／坪，和 data/21_ 的曲線相同
 
 

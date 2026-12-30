@@ -258,6 +258,196 @@
 .map-title {margin-bottom:0!important;}
 @media(max-width:860px) {.map-pair {grid-template-columns:minmax(0,1fr);}}
 
+/* 合成控制法頁：捐贈池範圍圖和說明並排 */
+.pool-layout {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start;}
+@media(max-width:860px) {.pool-layout {grid-template-columns:minmax(0,1fr);}}
+
+/* 結果頁：三種檢驗共用相同的車站列與數值欄。 */
+/* Solara 預設的署名跟著內容排在頁尾，避免蓋到捲動中的結果表。 */
+body:has(.page-4 .qc) div:has(> b:only-child > a[href="https://solara.dev"]) {
+  position:static!important; text-align:right; font-size:13px; color:var(--site-secondary);
+}
+.qc {
+  --ink:#29263c; --purple:#4d409e; --muted:#615e73; --rule:#e6e3ef;
+  --accent:var(--purple); --gap:clamp(44px,4.2vw,64px);--break:20px;
+  --station:162px; --label:108px; --reading:78px;
+  font-size:14px; color:var(--ink); font-variant-numeric:tabular-nums;
+  line-height:1.6; width:100%; min-width:0;
+}
+.qc button {font:inherit; color:inherit; cursor:pointer; text-align:left;}
+.qc-compact,.qc-touch {display:none;}
+.qc button:focus-visible {outline:3px solid #887dd3;outline-offset:2px;z-index:1;}
+.qc-top,.qc-toolbar,.qc-key,.qc-filter,.qc-reading {display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.qc-top,.qc-toolbar {justify-content:space-between;color:var(--muted);}
+.qc-top {font-size:13px;}
+.page .qc-top h2 {margin:0;}
+.qc-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:17px 0 22px;gap:10px;}
+.qc-choices button {
+  display:flex;align-items:center;gap:14px;padding:13px 18px;
+  background:#f8f7fc;border:1px solid var(--rule);border-radius:8px;color:#484268;
+}
+.qc-choices svg {flex:none;color:var(--purple);}
+.qc-choices strong,.qc-choices small {display:block;}
+.qc-choices strong {font-size:16px;font-weight:700;line-height:1.45;}
+.qc-choices small {font-size:13px;color:var(--muted);margin-top:2px;}
+.qc-choices button:hover {background:#efecfa;border-color:#c9c2e5;}
+.qc-choices button[aria-pressed=true] {color:white;background:#493d97;border-color:#493d97;}
+.qc-choices button[aria-pressed=true] svg {color:white;}
+.qc-choices button[aria-pressed=true] small {color:#f4f2ff;}
+.qc-toolbar {margin-bottom:16px;min-height:54px;}
+.qc-toolbar h3 {color:var(--ink);font-size:18px;line-height:1.5;margin:0 0 4px;}
+.qc-filter {font-size:14px;gap:10px;}
+.qc-filter [role=group] {display:flex;gap:3px;padding:3px;background:#f0eef7;border-radius:8px;}
+.qc-filter button {padding:6px 14px;border-radius:6px;text-align:center;white-space:nowrap;font-weight:600;}
+.qc-filter button:hover {color:var(--purple);}
+.qc-filter button[aria-pressed=true] {background:white;color:var(--purple);box-shadow:0 1px 4px #3c2b7a28;}
+.qc-key {gap:20px;}
+.qc-key span {display:flex;align-items:center;gap:8px;}
+.qc-key i {width:11px;height:11px;border-radius:50%;background:var(--purple);}
+.qc-key span+span i {width:28px;border-radius:4px;background:#bcb5e8;}
+
+/* 圖的每列就是一個按鈕。百分比和 p 值的數字各自對齊。 */
+.qc-cols {
+  display:grid;grid-template-columns:var(--station) var(--label) minmax(0,1.18fr) minmax(0,1fr);
+  width:100%;align-items:center;padding:9px 16px;position:relative;
+}
+.qc-mode-1 .qc-cols {grid-template-columns:var(--station) minmax(0,1fr) 168px;}
+.qc-mode-1 .qc-station {grid-row:1;}
+.qc-mode-2 {--label:118px;}
+.qc-mode-2 .qc-cols {grid-template-columns:var(--station) var(--label) minmax(0,1fr);}
+.qc-mode-2 .qc-row .qc-measure {height:49px;}
+.qc-head {border-block:1px solid var(--rule);color:var(--muted);font-weight:650;background:#faf9fc;font-size:13px;}
+.qc-row {border-bottom:1px solid var(--rule);min-height:76px;}
+.qc-row:hover {background:#faf9fd;}
+.qc-row[aria-pressed=true] {background:#f4f2fc;box-shadow:inset 3px 0 var(--purple);}
+.qc-station {display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;grid-row:1/span 2;}
+.qc-station b {color:var(--purple);font-size:16px;}
+.qc-line {display:contents;}
+/* 紫色一律是真正通車後的結果：1,000 公尺用淡紫，假裝通車用灰色。--mark 是圖形的顏色。 */
+.qc-mode-0 .qc-line.secondary {--accent:#6d63b0;--mark:#a49de3;}
+.qc-mode-2 .qc-line:not(.secondary) {--accent:#6a6776;--mark:#a5a2b0;}
+.qc-series {color:var(--accent);font-weight:600;}
+.qc-series small {display:block;font-size:13px;font-weight:400;line-height:1.3;color:var(--muted);white-space:nowrap;}
+.qc-line.secondary .qc-series small {color:var(--accent);}
+.qc-measure {display:grid;grid-template-columns:minmax(0,1fr) var(--reading);align-items:center;text-align:right;height:29px;}
+.qc-measure strong {color:var(--accent);font-weight:650;font-size:15px;}
+.qc-span {text-align:right;font-weight:600;}
+.qc-missing {grid-column:3/-1;color:#706a7c;font-size:13px;}
+.qc-p {margin-left:var(--gap);--reading:52px;}
+/* 單價差距和 p 值是兩種量：在中間蓋一條白色，把底色和橫線斷開。 */
+.qc-mode-0 .qc-cols:after {
+  content:"";position:absolute;grid-column:4;left:calc((var(--gap) - var(--break)) / 2);
+  width:var(--break);top:-1px;bottom:-1px;background:white;
+}
+.qc-track,.qc-scale {position:relative;display:block;height:100%;}
+.qc-scale span {position:absolute;top:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:500;}
+.qc-track {background:linear-gradient(90deg,#dfddea 1px,transparent 1px) 0 0 / 20% 100%;border-right:1px solid #dfddea;}
+.qc-p .qc-track {background-size:25% 100%;}
+.qc-track i {position:absolute;display:block;}
+.qc-zero {width:1.5px;height:100%;background:#88829b;}
+.qc-threshold {height:100%;left:5%;border-left:2px dashed #c65046;}
+.qc-bar {height:11px;top:50%;transform:translateY(-50%);border-radius:3px;background:var(--mark,var(--accent));}
+.qc-bar.qc-range {height:13px;background:#bcb5e8;}
+.qc-dot {top:50%;width:13px;height:13px;border:1.5px solid white;border-radius:50%;transform:translate(-50%,-50%);background:var(--mark,var(--accent));}
+.qc-mode-1 .qc-row .qc-measure {height:46px;}
+.qc-sr {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap;}
+.qc-reading {margin-top:15px;gap:8px 18px;line-height:1.8;font-size:15px;}
+.qc-reading strong {color:var(--purple);padding-right:16px;border-right:1px solid #d1cbe7;}
+.qc-reading b {color:var(--purple);}
+.qc-reading span {flex:1 1 380px;}
+.qc-notes {color:var(--muted);font-size:13px;line-height:1.75;}
+.page .qc-notes p {margin:8px 0 0;}
+.qc-notes table {border-collapse:collapse;width:100%;text-align:center;font-size:14px;color:var(--ink);}
+.qc-notes caption {margin:12px 0;color:var(--muted);}
+.qc-notes th,.qc-notes td {border-bottom:1px solid var(--rule);padding:7px 2px;}
+.qc-notes thead,.qc-picked {background:#f5f3fc;}
+
+@media(max-width:1100px) {
+  .qc {--station:140px;--label:92px;--gap:42px;--break:14px;}
+  .qc-choices button {padding:11px 12px;gap:10px;}
+  .qc-cols {padding-inline:10px;}
+}
+@media(max-width:920px) {
+  .qc {--station:116px;--label:86px;}
+  .qc-station {display:grid;gap:0;}
+  .qc-choices svg {display:none;}
+  .qc-choices {gap:6px;}
+  .qc-choices small {font-size:12px;}
+  .qc-filter {flex-wrap:wrap;}
+}
+@media(max-width:740px) {
+  .qc {--label:86px;--reading:68px;--gap:12px;}
+  .qc-top {gap:4px 15px;}
+  .qc-choices {margin:12px 0 16px;}
+  .qc-choices button {align-items:flex-start;padding:10px 8px;}
+  .qc-choices strong {font-size:15px;}
+  .qc-toolbar {gap:12px;font-size:13px;}
+  .qc-toolbar,.qc-reading,.qc-notes {text-wrap:pretty;}
+  .qc-toolbar h3 {font-size:17px;}
+  .qc-filter {gap:7px;font-size:13px;}
+  .qc-filter button {padding:7px 11px;}
+  .qc-cols {grid-template-columns:var(--label) minmax(0,1fr) 52px;padding:7px 10px;}
+  .qc-station {grid-column:1/-1;grid-row:1;display:flex;gap:7px;margin-bottom:3px;}
+  .qc-head>span:first-child {display:none;}
+  .qc-guide,.qc-mode-0 .qc-cols:after {display:none;}
+  .qc-touch {display:block;font-size:12px;color:var(--muted);margin:0 0 6px;}
+  .qc-p {grid-template-columns:1fr; margin:0;}
+  .qc-p .qc-track,.qc-p .qc-scale {display:none;}
+  .qc-missing {grid-column:2/-1;}
+  .qc-measure strong {font-size:14px;}
+  .qc-mode-1 .qc-cols {grid-template-columns:minmax(0,1fr) 163px;}
+  .qc-mode-1 .qc-row .qc-measure {height:34px;}
+  .qc-mode-2 {--label:106px;}
+  .qc-when {max-width:64px;word-break:keep-all;line-height:1.35;}
+  .qc-mode-2 .qc-cols {grid-template-columns:var(--label) minmax(0,1fr);}
+  .qc-reading strong {border:0;}
+  .qc-notes table {font-size:12px;}
+  .qc-notes th,.qc-notes td {padding:6px 1px;}
+}
+@media(max-width:540px) {
+  .qc {--label:78px;--reading:65px;}
+  .qc-choices button {justify-content:center;text-align:center;align-items:center;padding:11px 2px;}
+  .qc-choices small {display:none;}
+  .qc-compact {display:block;font-size:14px;color:var(--purple);font-weight:650;margin:-5px 0 10px;}
+  .qc-choices strong {font-size:14px;}
+  .qc-filter {width:100%;justify-content:space-between;}
+  .qc-filter [role=group] {flex:1;}
+  .qc-filter button {flex:1;padding:7px 5px;}
+  .qc-filter>span {font-size:12px;}
+  .qc-cols {font-size:13px;grid-template-columns:var(--label) minmax(0,1fr) 45px;}
+  .qc-scale span {font-size:11px;}
+  .qc-mode-1 .qc-cols {grid-template-columns:minmax(0,1fr);}
+  .qc-mode-1 .qc-head .qc-span {display:none;}
+  .qc-mode-1 .qc-row .qc-span {font-size:12px;font-weight:500;color:var(--muted);}
+  .qc-mode-1 .qc-row .qc-span:before {content:"逐格移除後　";}
+  .qc-notes td {font-size:11px;}
+  .qc-notes th {font-size:11px;}
+}
+@media(max-width:415px) {
+  .qc-filter>span {display:none;}
+  .qc-filter button {padding:7px 1px;}
+  .qc-mode-0 .qc-scale span:not(:first-child):not(:nth-child(3)):not(:nth-child(5)) {display:none;}
+  .qc-mode-2 .qc-scale span:nth-child(2),.qc-mode-2 .qc-scale span:nth-child(5) {display:none;}
+}
+
+/* 結果頁：參數表 */
+.parameters {margin:0 0 12px;}
+.parameters th:first-child {width:14%;}
+.parameters th:nth-child(2) {width:30%;}
+.parameters td {line-height:1.7;}
+.parameters .setting {color:#3b347f;font-weight:700;}
+@media(max-width:860px) {.parameters th:first-child {width:20%;}}
+
+/* 合成控制法頁：兩種步行距離的比較表，標題分兩層 */
+.wide.walks-wide > * {min-width:600px;}
+.walks {table-layout:fixed;font-variant-numeric:tabular-nums;}
+.walks th, .walks td {text-align:center!important;white-space:nowrap;padding-left:2px!important;padding-right:2px!important;}
+.walks .site {text-align:left!important;padding-left:12px!important;}
+.walks .site[rowspan] {vertical-align:middle;}
+.walks .group {border-bottom:1px solid #b9b3e6;}
+.walks col.gap {width:16px;}
+.walks .gap, .walks tr:hover .gap {background:white!important;border:0!important;}
+
 /* DiD 頁左欄：上面是拉桿，下面是縮小的範圍地圖 */
 .side-stack {padding:0;background:transparent;}
 .side-stack .section {padding:14px 15px;}

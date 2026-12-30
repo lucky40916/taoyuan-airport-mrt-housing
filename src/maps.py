@@ -10,8 +10,8 @@ import numpy as np
 import solara
 
 from . import data
-from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, GAP_ZONE, MAP_CENTER, MUTED, PRICE_COLORS, PURPLE,
-                     PURPLE_MID, STATION_NAMES, SYNTHETIC, TREAT)
+from .config import (ANALYZED, ANALYZED_BY_WALK, BASEMAP_CREDIT, BASEMAP_URL, CONTROL, DONOR_COLOR, GAP_ZONE, MAIN_WALK, MAP_CENTER, MUTED,
+                     PRICE_COLORS, PURPLE, PURPLE_MID, REAL, STATION_NAMES, SYNTHETIC, TREAT)
 
 
 def basemap():
@@ -134,6 +134,25 @@ def PriceMap(period):
     towns = ipyleaflet.GeoJSON.element(data=copy.deepcopy(data.layer("20_行政區界.geojson")),
                                        style={"color": MUTED, "weight": 1, "fillOpacity": 0, "interactive": False})
     show_map([basemap(), cells, towns, *only_layers(station_layers())], "500px", center=(24.965, 121.215), zoom=11, min_zoom=10, wheel=False)
+
+
+@solara.component
+def PoolMap():
+    """合成控制法頁：捐贈池的 1 公里網格、可分析車站的步行範圍，以及靠近車站而排除的網格。"""
+    def style(feature):
+        info = feature["properties"]
+        if info["類型"] != "捐贈池":
+            return {"color": "white", "weight": 0.5, "fillColor": "#77747f", "fillOpacity": 0.4, "interactive": False}
+        # 編號前面加 pool-，才不會和同一頁合成來源地圖的提示框混在一起
+        return {"color": "white", "weight": 0.8, "className": f"donor-cell cell-pool-{info['範圍編號']}", "fillColor": DONOR_COLOR, "fillOpacity": 0.6}
+
+    cells = ipyleaflet.GeoJSON.element(data=filtered(data.walk_file("網格.geojson", MAIN_WALK), lambda p: True), style_callback=style,
+                                       hover_style={"weight": 2})
+    towns = ipyleaflet.GeoJSON.element(data=copy.deepcopy(data.layer("20_行政區界.geojson")),
+                                       style={"color": MUTED, "weight": 1, "fillOpacity": 0, "interactive": False})
+    walk = ipyleaflet.GeoJSON.element(data=filtered(data.walk_file("步行範圍.geojson", MAIN_WALK), lambda p: p["車站"] in ANALYZED),
+                                      style={"color": REAL, "weight": 1.5, "fillColor": REAL, "fillOpacity": 0.55, "interactive": False})
+    show_map([basemap(), cells, towns, walk, *only_layers(station_layers())], "500px", center=(24.965, 121.215), zoom=11, min_zoom=10, wheel=False)
 
 
 # ---------- DiD 步行範圍 ----------
